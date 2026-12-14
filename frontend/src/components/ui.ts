@@ -64,6 +64,12 @@ export const eyebrowOnDark = 'text-sm font-medium text-on-dark-muted'
 
 export const label = 'block text-sm font-semibold text-text-muted'
 
+/** An inline text link on paper: underlined, so it never depends on colour alone. */
+export const link = cx(
+  'rounded-sm font-semibold text-action underline decoration-action/40 underline-offset-2 hover:decoration-action',
+  focusRing,
+)
+
 /** An inline text link on the gradient: underlined, because colour alone cannot mark it there. */
 export const linkOnDark = cx(
   'rounded-sm font-semibold text-on-dark underline decoration-on-dark/50 underline-offset-2 hover:decoration-on-dark',

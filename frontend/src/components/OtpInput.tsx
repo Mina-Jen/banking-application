@@ -1,5 +1,5 @@
 import { useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
-import { cx, focusRingOnDark, input, inputErrorOnDark, inputIdleOnDark, inputSurfaceOnDark } from './ui'
+import { cx, input, inputError, inputIdle, inputSurface } from './ui'
 
 /** Six digits, as the backend issues them (app.auth.otp.length). */
 export const OTP_LENGTH = 6
@@ -141,9 +141,8 @@ export function OtpInput({
           aria-invalid={invalid || undefined}
           className={cx(
             input,
-            inputSurfaceOnDark,
-            invalid ? inputErrorOnDark : inputIdleOnDark,
-            focusRingOnDark,
+            inputSurface,
+            invalid ? inputError : inputIdle,
             'w-11 px-0 text-center text-lg font-semibold tabular-nums',
           )}
         />

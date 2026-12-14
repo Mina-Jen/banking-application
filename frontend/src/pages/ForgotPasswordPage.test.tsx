@@ -39,7 +39,7 @@ describe('ForgotPasswordPage', () => {
 
   it('asks only for the account email', () => {
     renderForgot()
-    expect(screen.getByRole('heading', { name: 'BUKAS NA ABOT-KAMAY.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reset password' })).toBeInTheDocument()
     expect(screen.getByLabelText('Email')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
   })

@@ -65,10 +65,12 @@ export function LogoWordmark({
       <span
         className={cx(
           display,
-          'wordmark-sheen text-lg font-bold leading-tight tracking-[-0.02em]',
+          'text-lg leading-tight tracking-[-0.02em]',
+          // On a photograph the sheen's light band crossed bright sky and the
+          // name dropped under 2:1, so there it stays plain, shaded text.
           variant === 'dark'
-            ? 'wordmark-sheen--dark text-on-dark'
-            : 'text-text',
+            ? 'text-on-dark [text-shadow:0_1px_12px_rgb(12_10_7/0.55)]'
+            : 'wordmark-sheen text-text',
         )}
       >
         Sinag

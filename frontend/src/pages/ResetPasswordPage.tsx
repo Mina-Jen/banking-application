@@ -6,7 +6,7 @@ import { Button } from '../components/Button'
 import { Input } from '../components/Input'
 import { OtpInput } from '../components/OtpInput'
 import { PasswordInput } from '../components/PasswordInput'
-import { cx, hint, hintErrorOnDark, hintIdleOnDark, linkOnDark } from '../components/ui'
+import { cx, hint, hintError, hintIdle, link } from '../components/ui'
 import { bankingApi } from '../api/banking'
 import { ApiError, errorMessage } from '../api/errors'
 import { useAuth } from '../auth/AuthContext'
@@ -112,13 +112,12 @@ export function ResetPasswordPage() {
 
   return (
     <AuthLayout
-      eyebrow="Choose a new password"
-      headline="BUKAS NA ABOT-KAMAY."
+      title="Choose a new password"
       subtitle="Enter the code from the email and pick a password you have not used here before."
       footer={
         <>
           Changed your mind?{' '}
-          <Link to="/login" className={linkOnDark}>
+          <Link to="/login" className={link}>
             Back to sign in
           </Link>
         </>
@@ -129,7 +128,6 @@ export function ResetPasswordPage() {
         {error ? <Alert tone="error">{error}</Alert> : null}
 
         <Input
-          tone="onDark"
           label="Email"
           name="email"
           type="email"
@@ -145,7 +143,7 @@ export function ResetPasswordPage() {
         />
 
         <div>
-          <p className="text-sm font-semibold text-on-dark">Code</p>
+          <p className="text-sm font-semibold text-text">Code</p>
           <div className="mt-1">
             <OtpInput
               value={code}
@@ -157,18 +155,17 @@ export function ResetPasswordPage() {
             />
           </div>
           {codeProblem ? (
-            <p role="alert" className={cx(hint, hintErrorOnDark)}>
+            <p role="alert" className={cx(hint, hintError)}>
               {codeProblem}
             </p>
           ) : (
-            <p className={cx(hint, hintIdleOnDark)}>
+            <p className={cx(hint, hintIdle)}>
               Six digits, valid for ten minutes after the email was sent.
             </p>
           )}
         </div>
 
         <PasswordInput
-          tone="onDark"
           label="New password"
           name="password"
           value={password}
@@ -185,7 +182,6 @@ export function ResetPasswordPage() {
         />
 
         <PasswordInput
-          tone="onDark"
           label="Repeat new password"
           name="confirm-password"
           value={confirm}
@@ -197,7 +193,7 @@ export function ResetPasswordPage() {
           hint={shown('confirm-password') ? problems['confirm-password'] : undefined}
         />
 
-        <Button type="submit" variant="onDark" loading={submitting} className="w-full">
+        <Button type="submit" variant="sun" loading={submitting} className="min-h-12 w-full text-[0.9375rem]">
           {submitting ? 'Saving…' : 'Set new password'}
         </Button>
       </form>

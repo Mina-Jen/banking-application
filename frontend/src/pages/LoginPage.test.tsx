@@ -85,7 +85,7 @@ describe('LoginPage', () => {
 
   it('keeps the names the browser tests rely on', () => {
     renderLogin()
-    expect(screen.getByRole('heading', { name: 'BUKAS NA ABOT-KAMAY.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Register' })).toHaveAttribute('href', '/register')
     expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute(

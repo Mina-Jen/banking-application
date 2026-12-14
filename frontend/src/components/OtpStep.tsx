@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Alert } from './Alert'
 import { Button } from './Button'
 import { OtpInput } from './OtpInput'
-import { cx, hint, hintErrorOnDark, hintIdleOnDark, linkOnDark } from './ui'
+import { cx, hint, hintError, hintIdle, link } from './ui'
 import { ApiError, errorMessage } from '../api/errors'
 import type { OtpChallenge, OtpResend } from '../api/types'
 import { codeError } from '../lib/validation'
@@ -142,10 +142,10 @@ export function OtpStep({
   return (
     <form onSubmit={onSubmit} noValidate aria-busy={submitting || undefined} className="space-y-5">
       <div>
-        <h2 className="text-base font-semibold text-on-dark">{heading}</h2>
-        <p className="mt-1 text-sm text-on-dark-muted">
+        <h2 className="text-base font-semibold text-text">{heading}</h2>
+        <p className="mt-1 text-sm text-text-muted">
           We emailed a six-digit code to{' '}
-          <span className="font-semibold text-on-dark">{challenge.maskedEmail}</span>.
+          <span className="font-semibold text-text">{challenge.maskedEmail}</span>.
         </p>
       </div>
 
@@ -166,11 +166,11 @@ export function OtpStep({
           autoFocus
         />
         {inlineCodeError ? (
-          <p role="alert" className={cx(hint, hintErrorOnDark, 'mt-1')}>
+          <p role="alert" className={cx(hint, hintError, 'mt-1')}>
             {inlineCodeError}
           </p>
         ) : (
-          <p className={cx(hint, hintIdleOnDark, 'mt-1')}>
+          <p className={cx(hint, hintIdle, 'mt-1')}>
             {expired
               ? 'The previous code cannot be used any more.'
               : `The code stops working at ${clockTime(expiresAt)}.`}
@@ -180,10 +180,10 @@ export function OtpStep({
 
       <Button
         type="submit"
-        variant="onDark"
+        variant="sun"
         loading={submitting}
         disabled={expired}
-        className="w-full"
+        className="min-h-12 w-full text-[0.9375rem]"
       >
         {submitting ? 'Verifying…' : 'Verify code'}
       </Button>
@@ -194,15 +194,14 @@ export function OtpStep({
           onClick={onResendClick}
           disabled={!canResend}
           className={cx(
-            'rounded-sm font-semibold text-on-dark underline decoration-on-dark/50 underline-offset-2',
-            'hover:decoration-on-dark disabled:cursor-not-allowed disabled:text-on-dark-muted disabled:no-underline',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark',
+            link,
+            'disabled:cursor-not-allowed disabled:text-text-subtle disabled:no-underline',
           )}
         >
           {resending ? 'Sending a new code…' : canResend ? 'Resend code' : `Resend in ${resendIn}s`}
         </button>
 
-        <button type="button" onClick={onStartOver} className={cx('rounded-sm', linkOnDark)}>
+        <button type="button" onClick={onStartOver} className={cx('rounded-sm', link)}>
           {startOverLabel}
         </button>
       </div>

@@ -6,7 +6,7 @@ import { Button } from '../components/Button'
 import { Input } from '../components/Input'
 import { OtpStep } from '../components/OtpStep'
 import { PasswordInput } from '../components/PasswordInput'
-import { linkOnDark } from '../components/ui'
+import { link } from '../components/ui'
 import { ApiError, errorMessage } from '../api/errors'
 import type { OtpChallenge } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
@@ -28,7 +28,6 @@ function retryAfterText(seconds: number): string {
   return `Try again in ${Math.ceil(seconds / 60)} minutes.`
 }
 
-const HEADLINE = 'BUKAS NA ABOT-KAMAY.'
 
 /**
  * Sign in, in two steps: password first, then the code mailed to the account's
@@ -120,13 +119,12 @@ export function LoginPage() {
   if (challenge !== null) {
     return (
       <AuthLayout
-        eyebrow="Verify it's you"
-        headline={HEADLINE}
+        title="Verify it's you"
         subtitle="Every sign-in needs a code sent to your email."
         footer={
           <>
             No longer have access to that inbox?{' '}
-            <Link to="/forgot-password" className={linkOnDark}>
+            <Link to="/forgot-password" className={link}>
               Reset your password
             </Link>
           </>
@@ -147,13 +145,12 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      eyebrow="Sign in"
-      headline={HEADLINE}
+      title="Sign in"
       subtitle="Your accounts, balances and history in one place."
       footer={
         <>
           No account yet?{' '}
-          <Link to="/register" className={linkOnDark}>
+          <Link to="/register" className={link}>
             Register
           </Link>
         </>
@@ -164,7 +161,6 @@ export function LoginPage() {
         {error ? <Alert tone="error">{error}</Alert> : null}
 
         <Input
-          tone="onDark"
           label="Username"
           name="username"
           value={username}
@@ -180,7 +176,6 @@ export function LoginPage() {
         />
 
         <PasswordInput
-          tone="onDark"
           label="Password"
           name="password"
           value={password}
@@ -193,12 +188,12 @@ export function LoginPage() {
         />
 
         <div className="-mt-1 text-right text-sm">
-          <Link to="/forgot-password" className={linkOnDark}>
+          <Link to="/forgot-password" className={link}>
             Forgot password?
           </Link>
         </div>
 
-        <Button type="submit" variant="onDark" loading={submitting} className="w-full">
+        <Button type="submit" variant="sun" loading={submitting} className="min-h-12 w-full text-[0.9375rem]">
           {submitting ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>

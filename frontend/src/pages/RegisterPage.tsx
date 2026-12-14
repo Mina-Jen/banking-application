@@ -6,7 +6,7 @@ import { Button } from '../components/Button'
 import { Input } from '../components/Input'
 import { OtpStep } from '../components/OtpStep'
 import { PasswordInput } from '../components/PasswordInput'
-import { linkOnDark } from '../components/ui'
+import { link } from '../components/ui'
 import { errorMessage } from '../api/errors'
 import type { OtpChallenge } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
@@ -109,13 +109,12 @@ export function RegisterPage() {
   if (challenge !== null) {
     return (
       <AuthLayout
-        eyebrow="Confirm your email"
-        headline="BUKAS NA ABOT-KAMAY."
+        title="Check your inbox"
         subtitle="One code confirms the address every sign-in will use."
         footer={
           <>
             Wrong address?{' '}
-            <Link to="/login" className={linkOnDark}>
+            <Link to="/login" className={link}>
               Sign in instead
             </Link>
           </>
@@ -145,13 +144,12 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      eyebrow="Create your login"
-      headline="BUKAS NA ABOT-KAMAY."
+      title="Create your login"
       subtitle="Open an account in minutes — no branch visit, no paperwork."
       footer={
         <>
           Already registered?{' '}
-          <Link to="/login" className={linkOnDark}>
+          <Link to="/login" className={link}>
             Sign in
           </Link>
         </>
@@ -161,7 +159,6 @@ export function RegisterPage() {
         {error ? <Alert tone="error">{error}</Alert> : null}
 
         <Input
-          tone="onDark"
           label="Username"
           name="username"
           value={username}
@@ -181,7 +178,6 @@ export function RegisterPage() {
         />
 
         <Input
-          tone="onDark"
           label="Email"
           name="email"
           type="email"
@@ -201,7 +197,6 @@ export function RegisterPage() {
         />
 
         <PasswordInput
-          tone="onDark"
           label="Password"
           name="password"
           value={password}
@@ -218,7 +213,6 @@ export function RegisterPage() {
         />
 
         <PasswordInput
-          tone="onDark"
           label="Repeat password"
           name="confirm-password"
           value={confirm}
@@ -230,7 +224,7 @@ export function RegisterPage() {
           hint={shown('confirm-password') ? problems['confirm-password'] : undefined}
         />
 
-        <Button type="submit" variant="onDark" loading={submitting} className="w-full">
+        <Button type="submit" variant="sun" loading={submitting} className="min-h-12 w-full text-[0.9375rem]">
           {submitting ? 'Creating…' : 'Register'}
         </Button>
       </form>

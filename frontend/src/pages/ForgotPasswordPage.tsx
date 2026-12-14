@@ -4,7 +4,7 @@ import { Alert } from '../components/Alert'
 import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
 import { Input } from '../components/Input'
-import { linkOnDark } from '../components/ui'
+import { link } from '../components/ui'
 import { bankingApi } from '../api/banking'
 import { errorMessage } from '../api/errors'
 import { useAuth } from '../auth/AuthContext'
@@ -64,13 +64,12 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout
-      eyebrow="Reset password"
-      headline="BUKAS NA ABOT-KAMAY."
+      title="Reset password"
       subtitle="We will email a code that lets you choose a new password."
       footer={
         <>
           Remembered it?{' '}
-          <Link to="/login" className={linkOnDark}>
+          <Link to="/login" className={link}>
             Sign in
           </Link>
         </>
@@ -80,7 +79,6 @@ export function ForgotPasswordPage() {
         {error ? <Alert tone="error">{error}</Alert> : null}
 
         <Input
-          tone="onDark"
           label="Email"
           name="email"
           type="email"
@@ -96,7 +94,7 @@ export function ForgotPasswordPage() {
           hint={shown ? problem : 'The address on the account.'}
         />
 
-        <Button type="submit" variant="onDark" loading={submitting} className="w-full">
+        <Button type="submit" variant="sun" loading={submitting} className="min-h-12 w-full text-[0.9375rem]">
           {submitting ? 'Sending…' : 'Send reset code'}
         </Button>
       </form>
