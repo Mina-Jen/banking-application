@@ -1,0 +1,34 @@
+# Browser-test overlay for docker-compose.yml. It boots the same images the
+# stack runs, with the Spring profile that captures sign-in codes in memory
+# instead of mailing them. NEVER use this file outside a test: the e2e profile
+# exposes /__e2e/mailbox, which hands out live codes.
+#
+#   docker compose -p sinag-e2e \
+#     -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait
+#
+# The separate project name gives the run its own MySQL volume, so e2e users
+# never land in the demo database. The only host port this file adds is the
+# backend's, because Playwright's helpers read the mailbox directly; the base
+# file keeps the backend unexposed.
+
+services:
+  db:
+    environment:
+      MYSQL_DATABASE: banking_e2e
+
+  backend:
+    ports:
+      - "${E2E_BACKEND_HOST_PORT:-18081}:8080"
+    environment:
+      BANKING_DB_URL: "jdbc:mysql://db:3306/banking_e2e?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8"
+      SPRING_PROFILES_ACTIVE: e2e
+      # Codes are captured in memory, so there is no SMTP server to probe;
+      # otherwise the health endpoint reports DOWN.
+      MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
+      # Every browser and API call in the suite shares one client IP, so the
+      # production 10-per-minute verification cap would throttle the suite.
+      APP_AUTH_OTP_VERIFY_PER_IP_PER_MINUTE: "200"
+      # Fixed values: frontend/e2e/admin-sign-in.spec.ts signs in with these.
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: e2e-admin-password
+      ADMIN_EMAIL: admin@sinag.test

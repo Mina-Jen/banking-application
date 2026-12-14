@@ -14,74 +14,101 @@
   /* Brand ramp — cyan into indigo. Only brand-700 and darker are safe to write
      on a light surface; brand-500 is 3.7:1, so it is for large type, icons and
      the gradient, never for body copy. */
-  --color-brand-50: #eef6ff;
-  --color-brand-100: #d9ebff;
-  --color-brand-200: #bcdcff;
-  --color-brand-300: #8ec6ff;
-  --color-brand-400: #59a8fb;
-  --color-brand-500: #2f83f0;
-  --color-brand-600: #1c63d6;
-  --color-brand-700: #1a4fae;
-  --color-brand-800: #1c4189;
-  --color-brand-900: #1c3a6e;
-  --color-brand-950: #12203f;
+  --color-brand-50: #fdf5ed;
+  --color-brand-100: #f8e6d4;
+  --color-brand-200: #f3d3af;
+  --color-brand-300: #e9b67a;
+  --color-brand-400: #e0962f;
+  --color-brand-500: #bb7700;
+  --color-brand-600: #9d6300;
+  --color-brand-700: #865400;
+  --color-brand-800: #6e4400;
+  --color-brand-900: #5c3800;
+  --color-brand-950: #3c2300;
 
   /* Depth — the four stops of the hero gradient, read left to right as money
      sinking into an account: cyan, blue, indigo, near-black. Bare, these stops
      are not safe for copy — white is 1.5:1 on depth-1 and 3.7:1 on depth-2 —
      which is what the .hero-gradient veil exists to fix. Never paint one of
      these stops directly and write on it; use .hero-gradient. */
-  --color-depth-1: #5fe3ef;
-  --color-depth-2: #2f83f0;
-  --color-depth-3: #2b2470;
-  --color-depth-4: #060b18;
+  --color-depth-1: #c98a3a;
+  --color-depth-2: #6e4400;
+  --color-depth-3: #2a2521;
+  --color-depth-4: #0c0a07;
   /* The veil that darkens the depth ramp. Indigo rather than a neutral black,
      because a neutral shadow over cyan reads as muddy grey and a hue-preserving
      one reads as water: this is what lets the ramp stay visible while still
      clearing AA. */
-  --color-depth-veil: #080c2e;
+  --color-depth-veil: #120d08;
 
   /* Ink — cool neutrals, kept at the values the app already used so adopting a
      token is a rename and not a re-render. */
-  --color-ink-50: #f8fafc;
-  --color-ink-100: #f1f5f9;
-  --color-ink-200: #e2e8f0;
-  --color-ink-300: #cbd5e1;
-  --color-ink-400: #94a3b8;
-  --color-ink-500: #64748b;
-  --color-ink-600: #475569;
-  --color-ink-700: #334155;
-  --color-ink-800: #1e293b;
-  --color-ink-900: #0f172a;
-  --color-ink-950: #020617;
+  --color-ink-50: #fcfaf7;
+  --color-ink-100: #f7f3f0;
+  --color-ink-200: #e8e4e0;
+  --color-ink-300: #d8d3ce;
+  --color-ink-400: #a5a09a;
+  --color-ink-500: #78726c;
+  --color-ink-600: #57524c;
+  --color-ink-700: #443f3a;
+  --color-ink-800: #2a2521;
+  --color-ink-900: #1a1613;
+  --color-ink-950: #0c0a07;
 
   /* Semantic surfaces and text — components name these, not a ramp step. */
-  --color-canvas: #f1f5f9;
+  --color-canvas: #fcfaf7;
   --color-surface: #ffffff;
-  --color-surface-muted: #f8fafc;
-  --color-line: #e2e8f0;
-  --color-line-strong: #cbd5e1;
+  --color-surface-muted: #f7f3f0;
+  --color-line: #e8e4e0;
+  --color-line-strong: #d8d3ce;
   /* A form boundary is a control, so it has to clear 3:1 as non-text rather
      than 4.5:1 as text; this is the lightest grey that does. */
-  --color-field-border: #7f93ab;
-  --color-text: #0f172a;
-  --color-text-muted: #475569;
-  --color-text-subtle: #576779;
+  --color-field-border: #8f8982;
+  --color-text: #0c0a07;
+  --color-text-muted: #57524c;
+  /* Measured against the darkest composite the ambient wash lays under text
+     (#d7dce1), not against the canvas: 4.74:1 there, 6.54:1 on white. */
+  --color-text-subtle: #66605a;
   --color-on-dark: #ffffff;
-  --color-on-dark-muted: #cbd5e1;
+  --color-on-dark-muted: #e4ddd5;
+  /* The hover step of the white pill on the gradient. It cannot borrow
+     `surface-muted`, which becomes a dark well in the dark theme and would take
+     the pill's dark label with it. */
+  --color-on-dark-hover: #fcfaf7;
+
+  /* The scrim behind a sheet. Darker and denser in the dark theme, where a 60%
+     near-black laid over a near-black canvas separates nothing. */
+  --color-scrim: rgb(12 10 7 / 0.6);
+  /* Loading placeholders: the block and the highlight that crosses it. */
+  --color-skeleton: #e8e4e0;
+  --color-skeleton-sheen: rgb(255 255 255 / 0.65);
 
   /* Action and money semantics. The plain step is a fill with white text on it
      or text on white — the same value works both ways, which keeps the palette
      small. The -strong step is for text sitting on a -soft tint. */
-  --color-action: #1c63d6;
-  --color-action-strong: #1a4fae;
-  --color-action-soft: #eef6ff;
+  --color-action: #9d6300;
+  --color-action-strong: #865400;
+  --color-action-soft: #fdf5ed;
+  /* The colour written *on* a filled control. The plain step cannot serve both
+     roles in the dark theme: there `action` has to be light enough to read as a
+     link on a dark plate, which would put white on white inside the button that
+     uses it as a fill. So fills name their own ink. */
+  --color-on-action: #ffffff;
+  /* The sun: the one warm accent of the photographs, used as a fill with ink
+     on it (8.9:1) and for marks in charts. Never as text on the paper ground. */
+  --color-sun: #e0962f;
+  --color-on-sun: #0c0a07;
+  /* Scrims laid over a photograph so white copy clears AA on its brightest
+     pixel. Warm, like the dawn under them, rather than a neutral grey. */
+  --color-photo-scrim: rgb(12 10 7 / 0.72);
+  --color-photo-scrim-soft: rgb(12 10 7 / 0.35);
   --color-success: #047857;
   --color-success-strong: #065f46;
   --color-success-soft: #ecfdf5;
   --color-danger: #b91c1c;
   --color-danger-strong: #991b1b;
   --color-danger-soft: #fef2f2;
+  --color-on-danger: #ffffff;
   /* Error text on the gradient, where danger itself is about 2:1. The lightest
      red that still reads as red: 5.3:1 at the scrim's brightest point with the
      grain blended in. */
@@ -127,12 +154,177 @@
 
   /* Radii — one card radius, deliberately softer than the old `rounded-xl`, and
      a tighter one for anything inset in a card. */
-  --radius-card: 20px;
-  --radius-inset: 14px;
+  --radius-card: 10px;
+  --radius-inset: 6px;
+
+  /* Glass — the translucent material, and the only place its recipe exists.
+     A plate is three things at once: a fill light enough that text never
+     depends on what happens to be behind it, a blur plus saturation lift that
+     flattens that backdrop into an even field (Apple calls this vibrancy), and
+     one soft specular band down from the top edge so the plate reads as a
+     thick pane rather than as a tint.
+
+     The fills carry their own alpha, so `bg-glass` alone is the whole fill and
+     there is no second opacity knob to keep in sync.
+
+     The blur is deliberately not used on the two hero surfaces
+     (`.hero-gradient`, `.hero-card`): their contrast numbers were measured
+     against a composite that includes the bloom at its peak and the grain's
+     lightest speckle, and a plate that blurs its own backdrop makes that
+     composite a function of what is behind the element. Everything written on
+     glass is either dark ink on a light plate or white on the veil plate, both
+     of which the ratios in `docs/design-system.md` still cover. */
+  --color-glass: rgb(255 255 255 / 0.7);
+  --color-glass-sheen: rgb(255 255 255 / 0.55);
+  /* The reading-and-typing weight: for a plate that may overlap a hero surface
+     or float over unknown page content (a raised card, a sheet). At 70% white
+     the plate behind it can pull the composite down to around #d0d0d2, which
+     costs muted body copy its 4.5:1; at 92% the worst case is #eceded and the
+     gradient still ghosts through. The two weights are what keeps glass honest
+     instead of decorative. */
+  --color-glass-raised: rgb(255 255 255 / 0.92);
+  /* The same material tuned for a plate laid on the hero: the depth-veil indigo
+     rather than a black tint, for the reason the veil itself exists. 55% is not
+     a taste call — it is the alpha the auth form plate used before this material
+     existed, and the measured white-on-plate ratio drops with anything less. */
+  --color-glass-veil: rgb(18 13 8 / 0.55);
+  --color-glass-veil-sheen: rgb(255 255 255 / 0.16);
+  /* The control-sized variant of the same material, laid on the hero: white at
+     a low alpha, so the gradient still reads through a pill. */
+  --color-frost: rgb(255 255 255 / 0.14);
+  --glass-blur: 22px;
+  --glass-saturate: 1.7;
 }
 
 html {
   color-scheme: light;
+}
+
+/* ============================================================================
+   Dark theme
+
+   One block of overrides and no `dark:` variants anywhere. Every utility
+   Tailwind emits resolves through a `var(--color-*)`, so re-cutting the semantic
+   tokens re-cuts the whole app: `text-text-muted` is a different colour here
+   without a single component knowing the theme exists. The block is unlayered,
+   which is what lets it beat the `@theme` variables Tailwind emits into the
+   theme layer.
+
+   Three things deliberately do NOT flip:
+
+   - The brand, depth and ink ramps. They are the palette, not the theme; the
+     hero gradient is a dark surface in both modes and its contrast model in
+     `docs/design-system.md` is measured against it, so it stays put.
+   - `on-dark` and its muted step. They are defined as "written on the hero",
+     which does not change.
+   - `danger-on-dark`, for the same reason.
+
+   The ratios below are the same WCAG 2.2 arithmetic as the light theme, taken
+   against the darkest and lightest composite a token can land on: the glass
+   plate over the canvas (#0e121f) and the same plate over the brightest point of
+   the hero (#1d3946), which is the case the fill's alpha has to survive.
+   ========================================================================== */
+html.dark {
+  color-scheme: dark;
+
+  /* The canvas sits a step below pure black so a plate has something to be
+     lighter than. Surfaces then step up from it — in the dark theme a raised
+     element is lighter, not whiter, which is why `surface` is lighter than the
+     glass plate that carries it and reads as a well for a field. */
+  --color-canvas: #0c0a07;
+  --color-surface: #221d19;
+  --color-surface-muted: #181410;
+  /* Boundaries are a wash of white rather than a grey: over a plate whose own
+     colour varies with what scrolls behind it, a fixed grey line changes
+     contrast with the backdrop. 9% is the faintest hairline still visible at
+     1px, and `line-strong` is the grab-handle step. */
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-line-strong: rgb(255 255 255 / 0.18);
+  /* A field boundary is a control, so it needs 3:1 against the plate as
+     non-text; ink-500 is 3.9:1 on #1a2234 and is already in the palette. */
+  --color-field-border: var(--color-ink-500);
+  /* Not pure white: at 15:1 a full white on this canvas glows at the edges of
+     long paragraphs. Muted and subtle keep 9.5:1 and 6.5:1 on the plate. */
+  --color-text: #f5f0e6;
+  --color-text-muted: #cfc7bd;
+  --color-text-subtle:#aba39a;
+  --color-on-dark-hover: rgb(255 255 255 / 0.88);
+
+  --color-scrim: rgb(6 5 3 / 0.78);
+  --color-skeleton: rgb(255 255 255 / 0.07);
+  --color-skeleton-sheen: rgb(255 255 255 / 0.12);
+
+  /* Accents invert their direction: on a light plate emphasis meant *darker*,
+     here it means *lighter*, so `-strong` climbs instead of descending. The
+     `-soft` tints become translucent washes of the bright accent rather than
+     near-white pastels, which is what lets a status chip sit on a plate without
+     a solid rectangle of colour in it. */
+  --color-action: #e0962f;
+  --color-action-strong: #f3d3af;
+  --color-action-soft: rgb(224 150 47 / 0.14);
+  /* 9.1:1 against the fill, and the fill is 8.3:1 against the plate as text. */
+  --color-on-action: #0c0a07;
+  --color-success: #4ade80;
+  --color-success-strong: #86efac;
+  --color-success-soft: rgb(74 222 128 / 0.13);
+  --color-danger: #f87171;
+  --color-danger-strong: #fca5a5;
+  --color-danger-soft: rgb(248 113 113 / 0.13);
+  --color-on-danger: #2a0709;
+  --color-warning: #fbbf24;
+  --color-warning-strong: #fcd34d;
+  --color-warning-soft: rgb(251 191 36 / 0.13);
+
+  /* The same material, mixed as a dark pane. In the light theme the fill is a
+     white overlay and the plate reads because the canvas behind it is light;
+     here the fill is a near-black at a high alpha, for the reason the 92% white
+     weight exists: a thin overlay lets a bright backdrop through, and bright
+     copy on a bright plate is unreadable. 82% is the number that survives the
+     worst case — a plate laid over the hero's brightest stop with no veil in
+     between, which composites to #1d3946 and still leaves `text-subtle` at
+     4.65:1. Over the canvas the same fill is #0e121f, a step lighter than the
+     page, which is what makes the plate read as sitting on it. */
+  --color-glass: rgb(28 24 20 / 0.82);
+  /* The reading-and-typing weight, dark: a sheet or a raised card can land over
+     anything, including the hero, so its fill is near-solid. */
+  --color-glass-raised: rgb(24 20 16 / 0.94);
+  --color-glass-sheen: rgb(255 255 255 / 0.09);
+  --color-glass-veil: rgb(10 8 5 / 0.62);
+  --color-glass-veil-sheen: rgb(255 255 255 / 0.12);
+  --color-frost: rgb(255 255 255 / 0.12);
+
+  /* Shadows stop doing the separating once the canvas is this dark, but they
+     still have to, because a sheet over the hero is over something bright.
+     Deeper and closer to black rather than larger. */
+  --shadow-elevate-1:
+    0 1px 2px rgb(2 5 14 / 0.5), 0 2px 6px rgb(2 5 14 / 0.4);
+  --shadow-elevate-2:
+    0 1px 2px rgb(2 5 14 / 0.55), 0 12px 28px -10px rgb(2 5 14 / 0.7);
+  --shadow-elevate-3:
+    0 2px 6px rgb(1 3 10 / 0.6), 0 32px 70px -28px rgb(1 3 10 / 0.85);
+}
+
+/* The wordmark's sheen tint is a brand step, and brand-700 is a dark blue: in
+   the dark theme it would sweep a shadow through near-white type instead of a
+   glint. The base colour already follows `--color-text`. */
+html.dark .wordmark-sheen {
+  --sheen-tint: var(--color-brand-300);
+}
+
+/* A theme change cross-fades instead of snapping. The class is only on <html>
+   for the 220ms after a toggle (`lib/theme.ts` adds and removes it), which is
+   what keeps a first paint from animating in from the other palette. `:where(*)`
+   carries no specificity, so the reduced-motion rule below still outranks it. */
+html.theme-transition,
+html.theme-transition :where(*),
+html.theme-transition :where(*)::before,
+html.theme-transition :where(*)::after {
+  transition:
+    background-color 220ms ease-out,
+    border-color 220ms ease-out,
+    color 220ms ease-out,
+    fill 220ms ease-out,
+    stroke 220ms ease-out;
 }
 
 body {
@@ -142,6 +334,12 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* No ambient wash: the photographs carry the light, so the paper ground stays
+   flat and every plate reads against one known colour. */
+body::before {
+  content: none;
 }
 
 /* Money is right-aligned and tabular so columns of amounts line up digit by
@@ -173,7 +371,9 @@ body {
           right, so the surface has a light source instead of being an even slab.
        3. `--ramp` — cyan into indigo into near-black.
      The grain is an inline SVG (no image file, nothing to fetch, nothing to
-     cache-bust) and it is static: there is no animation here to opt out of. */
+     cache-bust). It drifts one tile diagonally in eight stepped jumps, which
+     refreshes the speckle the way film grain does without ever exposing an
+     edge — the travel is exactly one 180px tile, so the loop is seamless. */
   .hero-gradient,
   .hero-card {
     --engrave: repeating-radial-gradient(
@@ -231,6 +431,18 @@ body {
     --veil-4: 70%;
   }
 
+  /* The card face is dark at its right-hand end and, in the dark theme, so is
+     the canvas it sits on: without an edge the two merge and the card reads as a
+     hole in the page. A hairline plus a tight drop, in the theme that needs it.
+     The band hero does not get one — it is full-bleed, so it has no edge to
+     draw. */
+  html.dark .hero-card {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-on-dark) 16%, transparent),
+      0 0 0 1px rgb(255 255 255 / 0.1),
+      0 18px 40px -20px rgb(1 3 10 / 0.9);
+  }
+
   /* Veil under the copy. It follows the same 100deg axis as the ramp, so its
      alpha is a function of the ramp position rather than of the box: 76% where
      the cyan stop is, lifting to 54% at the dark end. That is the floor at which
@@ -267,7 +479,9 @@ body {
 
   /* Grain above the veil, below the content. Kept faint so it stays a texture:
      overlay at 0.18 moves the luminance of the dark end by well under a point,
-     which is why the ratios above still hold with it on. */
+     which is why the ratios above still hold with it on. The drift moves the
+     same texture, so the worst-case speckle the ratios were measured against
+     does not change. */
   .hero-gradient::after,
   .hero-card::after {
     content: "";
@@ -278,22 +492,63 @@ body {
     opacity: 0.18;
     mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+    animation: grain-drift 8s steps(8, end) infinite;
+  }
+
+  /* Entrance choreography for display copy on the hero surfaces. Words rise
+     out of a small blur rather than sliding a fixed distance, which reads as
+     focusing into place instead of arriving from off-screen. `both` keeps the
+     first word hidden until its delay elapses. */
+  .reveal-word {
+    display: inline-block;
+    animation: word-rise 820ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(
+      var(--reveal-delay, 0ms) + var(--reveal-index, 0) * var(--reveal-step, 80ms)
+    );
+  }
+
+  /* The uppercase eyebrow settles in from wider tracking, so it reads as a
+     caption being set rather than another line of copy. The end value must
+     match `eyebrow`/`eyebrowOnDark` (0.18em) or the label jumps when the
+     animation releases. */
+  .reveal-eyebrow {
+    animation: eyebrow-settle 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* A quiet fade-and-rise for a single line whose arrival is not the moment —
+     the portfolio total once its data lands. */
+  .reveal-soft {
+    animation: soft-rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* The wordmark's own light pass. Variables are set per variant below; the
+     clip and fill live in the @supports block at the end of the file, unlayered
+     so they win over the text-colour utility. */
+  .wordmark-sheen {
+    --sheen-base: var(--color-text);
+    --sheen-tint: var(--color-brand-700);
+  }
+
+  .wordmark-sheen--dark {
+    --sheen-base: var(--color-on-dark);
+    --sheen-tint: color-mix(in srgb, var(--color-depth-1) 62%, var(--color-on-dark));
   }
 
   /* Display style: uppercase, heaviest weight, balanced line breaks. Pair with
      a text-display-* size; the two together are the headline. */
   .display {
-    text-transform: uppercase;
-    font-weight: 800;
+    font-weight: 600;
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
 
-  /* Loading placeholder. The shimmer is the only moving part in the system that
-     is purely decorative, so it is the first thing reduced motion turns off. */
+  /* Loading placeholder. Its sweep and the hero grain are the two looping
+     movements in the system, and reduced motion drops both. */
   .skeleton {
     position: relative;
     overflow: hidden;
-    background-color: var(--color-ink-200);
+    background-color: var(--color-skeleton);
   }
 
   .skeleton::after {
@@ -303,15 +558,25 @@ body {
     background-image: linear-gradient(
       90deg,
       transparent,
-      rgb(255 255 255 / 0.65),
+      var(--color-skeleton-sheen),
       transparent
     );
     transform: translateX(-100%);
     animation: skeleton-sweep 1.6s ease-in-out infinite;
   }
 
+  /* The theme switch's glyph: the outgoing symbol is replaced, so the new one
+     turns into place instead of appearing fully formed. */
+  .theme-swap {
+    animation: theme-swap 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   .sheet-backdrop {
     animation: backdrop-in 180ms ease-out both;
+    /* A sheet defocuses the page behind it, the way iOS dims and blurs what a
+       modal covers: it settles which surface you are meant to be reading. */
+    -webkit-backdrop-filter: blur(10px) saturate(1.2);
+    backdrop-filter: blur(10px) saturate(1.2);
   }
 
   .sheet-panel {
@@ -341,6 +606,28 @@ body {
     }
   }
 
+  @keyframes wash-bloom {
+    from {
+      opacity: 0;
+      transform: scale(1.08);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes theme-swap {
+    from {
+      opacity: 0;
+      transform: rotate(-45deg) scale(0.7);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   @keyframes backdrop-in {
     from {
       opacity: 0;
@@ -352,6 +639,85 @@ body {
       opacity: 0;
       transform: translateY(12px);
     }
+  }
+
+  @keyframes grain-drift {
+    to {
+      background-position: 180px 180px;
+    }
+  }
+
+  @keyframes word-rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.45em) scale(0.985);
+      filter: blur(7px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: blur(0);
+    }
+  }
+
+  @keyframes eyebrow-settle {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+      letter-spacing: 0.3em;
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      letter-spacing: 0.18em;
+    }
+  }
+
+  @keyframes soft-rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes wordmark-sweep {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0% 0;
+    }
+  }
+}
+
+/* The wordmark's light pass, layered last and deliberately unlayered: it has to
+   beat the `text-*` utilities that set the resting colour. The static position
+   is the end state (base colour at the left of the gradient), so a browser
+   without text clipping, or a visitor who asked for reduced motion, sees the
+   plain wordmark rather than an invisible one. The gradient starts at the base
+   colour and only a tint band travels through it. */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .wordmark-sheen {
+    background-image: linear-gradient(
+      100deg,
+      var(--sheen-base) 0%,
+      var(--sheen-base) 40%,
+      var(--sheen-tint) 50%,
+      var(--sheen-base) 60%,
+      var(--sheen-base) 100%
+    );
+    background-size: 280% 100%;
+    background-repeat: no-repeat;
+    background-position: 0% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    animation: wordmark-sweep 950ms cubic-bezier(0.4, 0, 0.2, 1) 320ms both;
   }
 }
 
@@ -365,10 +731,122 @@ body {
     scroll-behavior: auto !important;
   }
 
-  /* The sweep is the one purely decorative movement in the system, so it is
-     dropped entirely rather than slowed down. The placeholder keeps its shape
-     and the loading message beside it keeps its words. */
+  /* Entrances are choreography, not information: they are dropped rather than
+     shortened, so no word waits invisible for a delayed cue. The grain and the
+     wordmark keep their resting texture and colour, and the ambient field keeps
+     its wash instead of blooming into it. */
+  .reveal-word,
+  .reveal-eyebrow,
+  .reveal-soft,
+  .wordmark-sheen,
+  .theme-swap,
+  .hero-gradient::after,
+  .hero-card::after,
+  body::before {
+    animation: none !important;
+  }
+
+  /* The sweep is purely decorative, so it is dropped entirely rather than
+     slowed down. The placeholder keeps its shape and the loading message
+     beside it keeps its words. */
   .skeleton::after {
+    display: none;
+  }
+}
+
+/* The material itself, as three utilities rather than as class strings in
+   `ui.ts`: a plate is a blurred, saturation-lifted backdrop *and* a fill, and
+   splitting those across two files is how a card ends up translucent with
+   nothing behind it. Declared with `@utility` so they take variants
+   (`lg:glass-veil`) and so a `hover:bg-*` on the same element still wins.
+
+   The sheen is a background layer, not a box-shadow, because these plates also
+   carry the elevation utilities (`shadow-elevate-1`…) and Tailwind composes one
+   element's shadow out of every shadow variable it owns. */
+@utility glass {
+  background-color: var(--color-glass);
+  background-image: linear-gradient(
+    to bottom,
+    var(--color-glass-sheen),
+    transparent 42%
+  );
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+@utility glass-raised {
+  background-color: var(--color-glass-raised);
+  background-image: linear-gradient(
+    to bottom,
+    var(--color-glass-sheen),
+    transparent 42%
+  );
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+@utility glass-veil {
+  background-color: var(--color-glass-veil);
+  background-image: linear-gradient(
+    to bottom,
+    var(--color-glass-veil-sheen),
+    transparent 42%
+  );
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+@utility frost {
+  background-color: var(--color-frost);
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) / 2)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(calc(var(--glass-blur) / 2)) saturate(var(--glass-saturate));
+}
+
+/* No backdrop filter — older Safari, or a browser that has refused GPU
+   compositing. A translucent fill with nothing to blur is a plate whose text
+   depends on whatever scrolls past behind it, so the material becomes solid
+   instead: the sheen and the blur go, the elevation stays. Both themes need
+   their own copy of the substitution, because `html.dark` above out-specifies
+   `:root` and would otherwise keep translucent fills with nothing behind them. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --color-glass: var(--color-surface);
+    --color-glass-raised: var(--color-surface);
+    --color-glass-sheen: transparent;
+    --color-glass-veil: var(--color-depth-veil);
+    --color-glass-veil-sheen: transparent;
+    /* Without a blur to even the field, a 14% pill is a smudge; the fill carries
+       the whole signal instead. */
+    --color-frost: rgb(255 255 255 / 0.2);
+  }
+
+  html.dark {
+    --color-glass: var(--color-surface-muted);
+    --color-glass-raised: var(--color-surface-muted);
+    --color-glass-sheen: transparent;
+    --color-glass-veil: var(--color-depth-veil);
+    --color-glass-veil-sheen: transparent;
+    --color-frost: rgb(255 255 255 / 0.2);
+  }
+}
+
+/* Forced colours: the plate is a boundary, not a material. The system supplies
+   both the fill and the text colour, so a translucent background and a
+   decorative sheen are removed rather than recoloured. */
+@media (forced-colors: active) {
+  .glass,
+  .glass-raised,
+  .glass-veil,
+  .frost,
+  .sheet-backdrop {
+    background-color: Canvas;
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* The wash is decoration over a canvas the system owns. */
+  body::before {
     display: none;
   }
 }

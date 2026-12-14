@@ -1,3 +1,12 @@
+server:
+  # nginx is the only route to this server (the compose stack does not publish
+  # the backend on a host port). Without this, getRemoteAddr() returns the nginx
+  # container's address, so every customer shares one per-IP rate-limit bucket
+  # and audit_log.ip_address is wrong. "native" uses Tomcat's RemoteIpValve,
+  # which trusts X-Forwarded-For only when the direct peer is a private-network
+  # proxy -- and nginx overwrites the header, so a client cannot forge it.
+  forward-headers-strategy: native
+
 spring:
   application:
     name: sinag
@@ -21,14 +30,29 @@ spring:
     baseline-on-migrate: true
     baseline-version: 1
 
-# Phase 2 authentication. REQUIRED environment variable:
-#   JWT_SECRET     signing key for the tokens, at least 32 random characters
-#                  (generate one with `openssl rand -base64 48`). The app
-#                  refuses to start without it; it is deliberately NOT given
-#                  a default, because secrets never live in code.
+  # Auth email. Local development uses Mailpit (docker compose service "mail"):
+  # http://localhost:8025 shows every message. In production point these at a
+  # transactional mail provider; MAIL_FROM must be an address the provider accepts.
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:false}
+
+# Authentication. REQUIRED environment variables:
+#   JWT_SECRET       signing key for access tokens, at least 32 random chars
+#   OTP_HMAC_SECRET  key for the stored code hashes, at least 32 random chars
+#                    (generate both with `openssl rand -base64 48`). The app
+#                    refuses to start without them; secrets never live in code.
+# Required only when the admin is bootstrapped:
+#   ADMIN_EMAIL      trusted, already-verified email of the first admin
 # Optional environment variables:
-#   ADMIN_USERNAME username of the first admin (default: admin)
-#   ADMIN_PASSWORD password for that admin; when unset, no admin is created
+#   ADMIN_USERNAME   username of the first admin (default: admin)
+#   ADMIN_PASSWORD   password for that admin; when unset, no admin is created
+#   MAIL_HOST / MAIL_PORT / MAIL_USERNAME / MAIL_PASSWORD / MAIL_FROM
 app:
   auth:
     # Login rate limiting: after this many failed logins for one username + IP
@@ -39,18 +63,47 @@ app:
     # Token lifetimes: short-lived access token, long-lived refresh token.
     access-token-minutes: 15
     refresh-token-days: 7
+    # How often expired challenges, refresh tokens and idempotency keys are purged.
+    cleanup-interval-ms: ${AUTH_CLEANUP_INTERVAL_MS:3600000}
 
-  # Phase 4: AI-assisted transaction categories.
-  #   ANTHROPIC_API_KEY  optional. When unset the application still starts;
-  #                      only the suggestion endpoint answers 503. The key is
-  #                      read from the environment, never stored in this file.
-  #   CLAUDE_MODEL       optional model override (default: claude-haiku-4-5)
-  #   CLAUDE_BASE_URL    optional, for a proxy or test endpoint
+    # Email OTP. Every value is overridable by an environment variable using
+    # Spring's relaxed binding, e.g. APP_AUTH_OTP_TTL_LOGIN=5m.
+    otp:
+      length: 6
+      ttl-login: 5m
+      ttl-verify: 5m
+      ttl-reset: 10m
+      ttl-admin: 5m
+      max-attempts: 5
+      max-attempts-admin: 3
+      resend-cooldown: 30s
+      max-resends: 3
+      forgot-per-email-per-hour: 3
+      forgot-per-ip-per-hour: 20
+      verify-per-ip-per-minute: 10
+    mail:
+      from: ${MAIL_FROM:no-reply@sinag.local}
+
+  # AI features: transaction categories and the assistant.
+  #   AI_PROVIDER        anthropic (default) or openai. openai means any server
+  #                      that speaks the OpenAI chat-completions format — a local
+  #                      Ollama, or a hosted endpoint such as Google's.
+  #   ANTHROPIC_API_KEY  optional. When unset the application still starts and
+  #                      only the AI endpoints answer 503. The key is read from
+  #                      the environment, never stored in this file.
+  #                      AI_API_KEY is the provider-neutral alias of it.
+  #   AI_MODEL           model name. A local Ollama wants something like
+  #                      qwen2.5:3b; CLAUDE_MODEL still works.
+  #   AI_BASE_URL        server root, e.g. http://localhost:11434 for Ollama;
+  #                      CLAUDE_BASE_URL still works.
   #   ASSISTANT_MAX_TOKENS optional reply budget for /api/assistant/chat (default: 1024)
+  # No model or URL default is written here on purpose: each provider client
+  # fills in its own, so choosing openai never sends a Claude model name.
   ai:
-    api-key: ${ANTHROPIC_API_KEY:}
-    model: ${CLAUDE_MODEL:claude-haiku-4-5}
-    base-url: ${CLAUDE_BASE_URL:https://api.anthropic.com}
+    provider: ${AI_PROVIDER:anthropic}
+    api-key: ${AI_API_KEY:${ANTHROPIC_API_KEY:}}
+    model: ${AI_MODEL:${CLAUDE_MODEL:}}
+    base-url: ${AI_BASE_URL:${CLAUDE_BASE_URL:}}
     assistant-max-tokens: ${ASSISTANT_MAX_TOKENS:1024}
 
 management:

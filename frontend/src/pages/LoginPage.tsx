@@ -4,15 +4,17 @@ import { Alert } from '../components/Alert'
 import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
 import { Input } from '../components/Input'
+import { OtpStep } from '../components/OtpStep'
 import { PasswordInput } from '../components/PasswordInput'
-import { linkOnDark } from '../components/ui'
+import { link } from '../components/ui'
 import { ApiError, errorMessage } from '../api/errors'
+import type { OtpChallenge } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 
 interface LocationState {
   /** Set by RequireAuth: where to go back to after signing in. */
   from?: string
-  /** Set by the register page when the account was created but sign-in failed. */
+  /** Set by the register or reset page when the account is ready. */
   notice?: string
 }
 
@@ -26,19 +28,26 @@ function retryAfterText(seconds: number): string {
   return `Try again in ${Math.ceil(seconds / 60)} minutes.`
 }
 
+
 /**
- * Sign in. The only client check is that both fields are filled: a login that
- * predates today's username rules must still be able to sign in, so the format
- * is left to the backend, which answers every wrong pair with the same 401.
+ * Sign in, in two steps: password first, then the code mailed to the account's
+ * address. The password step keeps the same labels the browser tests rely on;
+ * the code step is the shared <OtpStep>.
+ *
+ * The only client check on the credentials is that both fields are filled: a
+ * login that predates today's username rules must still be able to sign in, so
+ * the format is left to the backend, which answers every wrong pair with the
+ * same 401.
  */
 export function LoginPage() {
-  const { isAuthenticated, signIn } = useAuth()
+  const { isAuthenticated, signIn, verifyCode, resendCode } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const state = (location.state ?? {}) as LocationState
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [challenge, setChallenge] = useState<OtpChallenge | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   // A field is judged once the user has typed in it and moved on, never while
@@ -80,10 +89,10 @@ export function LoginPage() {
     setError(null)
     setSubmitting(true)
     try {
-      await signIn(username.trim(), password)
-      // signIn already stored the tokens, so the re-render above has happened;
-      // send the user where RequireAuth caught them, else to the dashboard.
-      navigate(state.from ?? '/', { replace: true })
+      const mailed = await signIn(username.trim(), password)
+      // No tokens yet: the password only earned a challenge.
+      setPassword('')
+      setChallenge(mailed)
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 429 && cause.retryAfterSeconds) {
         setError(`${cause.message} ${retryAfterText(cause.retryAfterSeconds)}`)
@@ -99,15 +108,49 @@ export function LoginPage() {
     }
   }
 
+  function startOver() {
+    setChallenge(null)
+    setPassword('')
+    setError(null)
+    setSubmitted(false)
+    setTouched({ username: false, password: false })
+  }
+
+  if (challenge !== null) {
+    return (
+      <AuthLayout
+        title="Verify it's you"
+        subtitle="Every sign-in needs a code sent to your email."
+        footer={
+          <>
+            No longer have access to that inbox?{' '}
+            <Link to="/forgot-password" className={link}>
+              Reset your password
+            </Link>
+          </>
+        }
+      >
+        <OtpStep
+          challenge={challenge}
+          onVerify={async (code) => {
+            await verifyCode(challenge.challengeId, code)
+            navigate(state.from ?? '/', { replace: true })
+          }}
+          onResend={() => resendCode(challenge.challengeId)}
+          onStartOver={startOver}
+        />
+      </AuthLayout>
+    )
+  }
+
   return (
     <AuthLayout
-      eyebrow="Sign in"
-      headline="BUKAS NA ABOT-KAMAY."
+      title="Sign in"
       subtitle="Your accounts, balances and history in one place."
       footer={
         <>
           No account yet?{' '}
-          <Link to="/register" className={linkOnDark}>
+          <Link to="/register" className={link}>
             Register
           </Link>
         </>
@@ -118,7 +161,6 @@ export function LoginPage() {
         {error ? <Alert tone="error">{error}</Alert> : null}
 
         <Input
-          tone="onDark"
           label="Username"
           name="username"
           value={username}
@@ -134,7 +176,6 @@ export function LoginPage() {
         />
 
         <PasswordInput
-          tone="onDark"
           label="Password"
           name="password"
           value={password}
@@ -146,7 +187,13 @@ export function LoginPage() {
           hint={shown('password') ? problems.password : undefined}
         />
 
-        <Button type="submit" variant="onDark" loading={submitting} className="w-full">
+        <div className="-mt-1 text-right text-sm">
+          <Link to="/forgot-password" className={link}>
+            Forgot password?
+          </Link>
+        </div>
+
+        <Button type="submit" variant="sun" loading={submitting} className="min-h-12 w-full text-[0.9375rem]">
           {submitting ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>

@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:18080",
+      "url": "http://localhost:18082",
       "description": "Generated server url"
     }
   ],
@@ -15,10 +15,6 @@
     {
       "name": "Transaction categories",
       "description": "AI-assisted filing of transactions under spending categories"
-    },
-    {
-      "name": "Auth",
-      "description": "Registration, login, and token refresh"
     },
     {
       "name": "Transfers",
@@ -31,6 +27,10 @@
     {
       "name": "Anomaly flags",
       "description": "ADMIN review of money movements the anomaly rules flagged"
+    },
+    {
+      "name": "Auth",
+      "description": "Registration, emailed one-time codes, password reset and tokens"
     },
     {
       "name": "Accounts",
@@ -354,7 +354,7 @@
           "Auth"
         ],
         "summary": "Register a customer login",
-        "description": "Always creates a CUSTOMER. ADMIN logins are created by the operator at startup from the ADMIN_PASSWORD environment variable, never through this endpoint.",
+        "description": "Always creates a CUSTOMER and mails an email-verification code. ADMIN logins are created by the operator at startup, never through this endpoint.",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -367,32 +367,42 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": "Login created",
+          "202": {
+            "description": "Login created; a verification code was mailed",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/RegisterResponse"
+                  "$ref": "#/components/schemas/OtpChallengeResponse"
                 }
               }
             }
           },
           "409": {
-            "description": "Username already taken",
+            "description": "Username or email already registered",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/RegisterResponse"
+                  "$ref": "#/components/schemas/OtpChallengeResponse"
                 }
               }
             }
           },
           "422": {
-            "description": "Invalid username or password format",
+            "description": "Invalid username, email or password format",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/RegisterResponse"
+                  "$ref": "#/components/schemas/OtpChallengeResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The code could not be emailed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpChallengeResponse"
                 }
               }
             }
@@ -406,7 +416,7 @@
           "Auth"
         ],
         "summary": "Exchange the refresh token for a new pair",
-        "description": "Call this when the access token expires. An access token sent here is rejected.",
+        "description": "Rotates the refresh token: the old one is revoked. Reusing a revoked token revokes the whole family and answers 401.",
         "operationId": "refresh",
         "requestBody": {
           "content": {
@@ -430,7 +440,7 @@
             }
           },
           "401": {
-            "description": "Refresh token is missing, invalid, or expired",
+            "description": "Refresh token is missing, invalid, expired or reused",
             "content": {
               "*/*": {
                 "schema": {
@@ -442,19 +452,78 @@
         }
       }
     },
-    "/api/auth/login": {
+    "/api/auth/password/reset": {
       "post": {
         "tags": [
           "Auth"
         ],
-        "summary": "Log in and receive the token pair",
-        "description": "Returns an access token (send as 'Authorization: Bearer ...') and a long-lived refresh token for later. Repeated failed logins are rate limited with 429.",
-        "operationId": "login",
+        "summary": "Complete a password reset",
+        "description": "Validates the new password before spending a code attempt, then changes the password and revokes every refresh token. No tokens are issued.",
+        "operationId": "resetPassword",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LoginRequest"
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Password changed; sign in again"
+          },
+          "400": {
+            "description": "Wrong, expired or already-used code"
+          },
+          "422": {
+            "description": "Password fails the policy or matches the old one"
+          },
+          "429": {
+            "description": "Too many incorrect attempts"
+          }
+        }
+      }
+    },
+    "/api/auth/password/forgot": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Start a password reset",
+        "description": "Always answers 202 with an empty body, whether or not the address exists. When it does, a reset code is mailed.",
+        "operationId": "forgotPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Request accepted"
+          }
+        }
+      }
+    },
+    "/api/auth/otp/verify": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Verify the emailed code",
+        "description": "Exchanges a LOGIN or EMAIL_VERIFY challenge and its code for the token pair.",
+        "operationId": "verifyOtp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtpVerifyRequest"
               }
             }
           },
@@ -462,7 +531,7 @@
         },
         "responses": {
           "200": {
-            "description": "Logged in",
+            "description": "Code accepted; tokens issued",
             "content": {
               "*/*": {
                 "schema": {
@@ -471,8 +540,8 @@
               }
             }
           },
-          "401": {
-            "description": "Invalid username or password",
+          "400": {
+            "description": "Wrong, expired or already-used code",
             "content": {
               "*/*": {
                 "schema": {
@@ -492,11 +561,180 @@
             }
           },
           "429": {
-            "description": "Too many failed login attempts",
+            "description": "Too many attempts or verification requests",
             "content": {
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/otp/resend": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Replace the code of a live challenge",
+        "description": "Mails a new code and invalidates the previous one. Does not reset the attempt counter. Early calls are answered 429 with Retry-After.",
+        "operationId": "resendOtp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtpResendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A new code was mailed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpResendResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Challenge is unknown, expired or already used",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpResendResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Cooldown, no resends left, or too many attempts",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpResendResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The code could not be emailed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpResendResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Revoke the refresh token",
+        "description": "Ends the session. Idempotent: an unknown token is still answered 204.",
+        "operationId": "logout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Token revoked"
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Prove the password and receive a challenge",
+        "description": "Returns a challenge and mails a six-digit code. Never returns tokens; call /otp/verify with the code. Repeated failed passwords are rate limited with 429.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Password accepted; a code was mailed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpChallengeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid username or password",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpChallengeResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account is disabled",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpChallengeResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account has no email address",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpChallengeResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed login attempts",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpChallengeResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The code could not be emailed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpChallengeResponse"
                 }
               }
             }
@@ -510,7 +748,7 @@
           "Assistant"
         ],
         "summary": "Ask the banking assistant a question",
-        "description": "Runs a tool-calling conversation with Claude. The tools read balances, search transactions and summarize spending, always for the authenticated caller. A requested transfer comes back as a proposal only; confirm it with POST /api/transfers. Requires ANTHROPIC_API_KEY.",
+        "description": "Runs a tool-calling conversation with the configured model (app.ai.provider: Claude, or any OpenAI-compatible server such as a local Ollama). The tools read balances, search transactions and summarize spending, always for the authenticated caller. A requested transfer comes back as a proposal only; confirm it with POST /api/transfers.",
         "operationId": "chat",
         "requestBody": {
           "content": {
@@ -564,7 +802,7 @@
             }
           },
           "503": {
-            "description": "The Claude API key is missing, or the assistant did not answer",
+            "description": "No model is configured or reachable, or the assistant did not answer",
             "content": {
               "*/*": {
                 "schema": {
@@ -850,7 +1088,7 @@
           "Transaction categories"
         ],
         "summary": "Suggest a category for a transaction",
-        "description": "Sends the transaction type, amount and an optional description to Claude and returns one code from the closed category vocabulary. The suggestion is NOT stored; accept it with PUT .../category. The account must belong to the caller.",
+        "description": "Sends the transaction type, amount and an optional description to the configured model (app.ai.provider: Claude, or any OpenAI-compatible server such as a local Ollama) and returns one code from the closed category vocabulary. The suggestion is NOT stored; accept it with PUT .../category. The account must belong to the caller.",
         "operationId": "suggestCategory",
         "parameters": [
           {
@@ -922,7 +1160,7 @@
             }
           },
           "503": {
-            "description": "The Claude API key is missing, or the categorizer did not answer",
+            "description": "No model is configured or reachable, or the categorizer did not answer",
             "content": {
               "*/*": {
                 "schema": {
@@ -1628,12 +1866,17 @@
       },
       "RegisterRequest": {
         "type": "object",
-        "description": "Request body for registering a login",
+        "description": "Request body for registering a login. The email receives the verification code.",
         "properties": {
           "username": {
             "type": "string",
             "description": "3 to 50 characters: lowercase letters, digits, dot, underscore, hyphen",
             "example": "juan.dela"
+          },
+          "email": {
+            "type": "string",
+            "description": "Receives the verification code; stored lowercase",
+            "example": "juan@example.com"
           },
           "password": {
             "type": "string",
@@ -1642,18 +1885,33 @@
           }
         }
       },
-      "RegisterResponse": {
+      "OtpChallengeResponse": {
         "type": "object",
-        "description": "Confirmation of a registered login",
+        "description": "A one-time-code challenge was created and mailed",
         "properties": {
-          "username": {
+          "status": {
             "type": "string",
-            "example": "juan.dela"
+            "description": "Present on login; the caller still needs the code",
+            "example": "OTP_REQUIRED"
           },
-          "role": {
+          "challengeId": {
             "type": "string",
-            "description": "Registrations always create this role",
-            "example": "CUSTOMER"
+            "description": "Send this with the six-digit code"
+          },
+          "maskedEmail": {
+            "type": "string",
+            "description": "Where the code was sent, masked",
+            "example": "j***n@example.com"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the code stops working"
+          },
+          "resendAvailableAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When another code may be requested"
           }
         }
       },
@@ -1689,6 +1947,76 @@
             "format": "int64",
             "description": "Access token lifetime in seconds",
             "example": 900
+          }
+        }
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "description": "Request body for completing a password reset with the emailed code",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "juan@example.com"
+          },
+          "code": {
+            "type": "string",
+            "description": "The code from the reset email",
+            "example": "123456"
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "8 to 72 characters and different from the current password"
+          }
+        }
+      },
+      "ForgotPasswordRequest": {
+        "type": "object",
+        "description": "Request body for starting a password reset",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "juan@example.com"
+          }
+        }
+      },
+      "OtpVerifyRequest": {
+        "type": "object",
+        "description": "Request body for verifying an emailed sign-in code",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "description": "The challengeId returned by login or register"
+          },
+          "code": {
+            "type": "string",
+            "description": "The six digits from the email",
+            "example": "123456"
+          }
+        }
+      },
+      "OtpResendRequest": {
+        "type": "object",
+        "description": "Request body for replacing the code of an existing challenge",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "description": "The challengeId returned by login or register"
+          }
+        }
+      },
+      "OtpResendResponse": {
+        "type": "object",
+        "description": "A replacement code was mailed; the previous code no longer works",
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the new code stops working"
+          },
+          "resendAvailableAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When another code may be requested"
           }
         }
       },

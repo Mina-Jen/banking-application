@@ -26,19 +26,26 @@ export const focusRingOnDark =
 
 // ---------------------------------------------------------------- surfaces
 
-export const card = 'rounded-card bg-surface p-6 shadow-elevate-1 ring-1 ring-line'
+/**
+ * A plate on the canvas. Its backdrop is the ambient wash, which is guaranteed
+ * light, so the 70% glass weight keeps every text token on it above AA.
+ */
+export const card = 'glass rounded-card p-6 shadow-elevate-1 ring-1 ring-line'
 
-/** A card raised one step further: used where a sheet overlaps the hero. */
-export const cardRaised = 'rounded-card bg-surface p-6 shadow-elevate-2 ring-1 ring-line'
+/** A card raised one step further: used where a plate overlaps the hero. */
+export const cardRaised =
+  'glass-raised rounded-card p-6 shadow-elevate-2 ring-1 ring-line'
 
 /** Hairline separator between rows of a card or list. */
 export const divider = 'divide-y divide-line'
 
 /**
  * A segmented control: one panel holding several mutually exclusive views. The
- * active segment is a raised white pill, so the choice reads as physical.
+ * active segment is a raised white pill, so the choice reads as physical — and
+ * the track is glass, which is what makes the pill look inset rather than stuck
+ * on.
  */
-export const segmented = 'inline-flex gap-1 rounded-full bg-surface-muted p-1 ring-1 ring-line'
+export const segmented = 'inline-flex gap-1 rounded-md bg-surface-muted p-1 ring-1 ring-line'
 
 export const segmentActive = 'bg-surface text-text shadow-elevate-1'
 
@@ -50,14 +57,18 @@ export const heading = 'text-display-md font-bold text-text'
 
 export const subheading = 'text-sm text-text-muted'
 
-/** Uppercase label that sits above a display headline. */
-export const eyebrow =
-  'text-xs font-bold uppercase tracking-[0.18em] text-text-subtle'
+/** A quiet label above a figure or headline: sentence case, never shouted. */
+export const eyebrow = 'text-sm font-medium text-text-subtle'
 
-export const eyebrowOnDark =
-  'text-xs font-bold uppercase tracking-[0.18em] text-on-dark-muted'
+export const eyebrowOnDark = 'text-sm font-medium text-on-dark-muted'
 
 export const label = 'block text-sm font-semibold text-text-muted'
+
+/** An inline text link on paper: underlined, so it never depends on colour alone. */
+export const link = cx(
+  'rounded-sm font-semibold text-action underline decoration-action/40 underline-offset-2 hover:decoration-action',
+  focusRing,
+)
 
 /** An inline text link on the gradient: underlined, because colour alone cannot mark it there. */
 export const linkOnDark = cx(
@@ -139,14 +150,14 @@ export const select = cx(input, inputSurface, inputIdle, 'appearance-auto')
  * it keeps its full colour and shows a progress cursor instead of fading out.
  */
 export const buttonBase =
-  'press inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 ' +
+  'press inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 ' +
   'text-sm font-semibold disabled:[transform:none] ' +
   'disabled:not-aria-busy:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-busy:cursor-progress'
 
 /** The main action on a light surface. */
 export const buttonPrimary = cx(
   buttonBase,
-  'bg-action text-on-dark hover:bg-action-strong',
+  'bg-action text-on-action hover:bg-action-strong',
   focusRing,
   'disabled:hover:bg-action',
 )
@@ -161,22 +172,29 @@ export const buttonSecondary = cx(
 /** For an action that takes money out of an account. */
 export const buttonDanger = cx(
   buttonBase,
-  'bg-danger text-on-dark hover:bg-danger-strong',
+  'bg-danger text-on-danger hover:bg-danger-strong',
   focusRing,
   'disabled:hover:bg-danger',
+)
+
+/** The one action on a photograph: the sun's own amber, with ink on it. */
+export const buttonSun = cx(
+  buttonBase,
+  'bg-sun text-on-sun hover:bg-brand-300',
+  focusRingOnDark,
 )
 
 /** The main action on the dark end of the gradient: a white pill. */
 export const buttonOnDark = cx(
   buttonBase,
-  'bg-on-dark text-ink-900 hover:bg-surface-muted',
+  'bg-on-dark text-ink-900 hover:bg-on-dark-hover',
   focusRingOnDark,
 )
 
 /** A secondary action on the gradient: outlined, no fill. */
 export const buttonOnDarkOutline = cx(
   buttonBase,
-  'text-on-dark ring-1 ring-on-dark/50 hover:bg-depth-veil/40',
+  'bg-transparent text-on-dark ring-1 ring-on-dark/70 hover:bg-on-dark/[0.12] hover:ring-on-dark',
   focusRingOnDark,
 )
 
@@ -187,7 +205,7 @@ export const buttonGhost = cx(
   focusRing,
 )
 
-export const buttonSmall = 'min-h-9 px-3 text-xs'
+export const buttonSmall = 'min-h-9 px-3 text-sm'
 
 export type ButtonVariant =
   | 'primary'
@@ -197,6 +215,8 @@ export type ButtonVariant =
   /** White pill for the dark end of a gradient. */
   | 'onDark'
   | 'onDarkOutline'
+  /** Amber fill for the single main action laid on a photograph. */
+  | 'sun'
 
 export type ButtonSize = 'md' | 'sm'
 
@@ -207,6 +227,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   ghost: buttonGhost,
   onDark: buttonOnDark,
   onDarkOutline: buttonOnDarkOutline,
+  sun: buttonSun,
 }
 
 /**
@@ -225,7 +246,7 @@ export function buttonClasses(
 // ------------------------------------------------------------------ tables
 
 export const tableHead =
-  'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-text-subtle'
+  'px-4 py-3 text-left text-sm font-medium text-text-subtle'
 
 export const tableCell = 'px-4 py-3 text-sm text-text-muted'
 
@@ -256,17 +277,17 @@ export const money = 'tabular-nums'
  * them is far too loose for a column of small figures, which is why this is a
  * separate token and only the page's big numbers use it.
  */
-export const moneyDisplay = 'tabular-nums tracking-[0.05em]'
+export const moneyDisplay = 'tabular-nums tracking-[0.01em]'
 
 /**
  * The data face. Anything read digit by digit — a reference, a timestamp, a
  * column of amounts in a statement — is set in the monospace so the columns
  * align on the glyph and not on the average.
  */
-export const figure = 'font-mono tabular-nums'
+export const figure = 'tabular-nums'
 
 /** Account numbers are digits too, and they read better slightly apart. */
-export const accountNumber = 'font-mono tabular-nums tracking-[0.12em]'
+export const accountNumber = 'tabular-nums tracking-[0.04em]'
 
 /**
  * A compact icon-and-verb control on the depth surface. The whole pill is the
@@ -274,8 +295,26 @@ export const accountNumber = 'font-mono tabular-nums tracking-[0.12em]'
  * run into the control's name.
  */
 export const railAction = cx(
-  'press inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold',
-  'bg-on-dark/10 text-on-dark ring-1 ring-on-dark/25 hover:bg-on-dark/[0.18] hover:ring-on-dark/40',
+  'press inline-flex min-h-11 items-center gap-2 rounded-md px-4 text-sm font-semibold',
+  'text-on-dark ring-1 ring-on-dark/70 hover:bg-on-dark/[0.12] hover:ring-on-dark',
   'disabled:cursor-not-allowed disabled:opacity-45 disabled:[transform:none]',
+  focusRingOnDark,
+)
+
+/**
+ * A round, icon-only control: 44px, the same smallest comfortable target as the
+ * buttons and fields, so it stays tappable on a phone. An icon alone has no name,
+ * so whatever uses this owes an `aria-label`.
+ */
+export const iconButton = cx(
+  'press glass inline-flex h-11 w-11 items-center justify-center rounded-full',
+  'text-text-muted ring-1 ring-line hover:text-text',
+  focusRing,
+)
+
+/** The same control laid on a photograph or the hero: outlined, no plate. */
+export const iconButtonOnDark = cx(
+  'press inline-flex h-11 w-11 items-center justify-center rounded-full bg-transparent',
+  'text-on-dark ring-1 ring-on-dark/50 hover:bg-on-dark/[0.12] hover:ring-on-dark',
   focusRingOnDark,
 )

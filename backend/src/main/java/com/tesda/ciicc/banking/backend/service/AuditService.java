@@ -37,6 +37,14 @@ public class AuditService {
     public static final String TRANSFER = "TRANSFER";
     public static final String CATEGORY_SET = "CATEGORY_SET";
     public static final String ANOMALY_REVIEWED = "ANOMALY_REVIEWED";
+    public static final String OTP_SENT = "OTP_SENT";
+    public static final String OTP_VERIFIED = "OTP_VERIFIED";
+    public static final String OTP_FAILED = "OTP_FAILED";
+    public static final String OTP_LOCKED = "OTP_LOCKED";
+    public static final String OTP_RESEND = "OTP_RESEND";
+    public static final String PASSWORD_RESET_REQUESTED = "PASSWORD_RESET_REQUESTED";
+    public static final String PASSWORD_RESET_COMPLETED = "PASSWORD_RESET_COMPLETED";
+    public static final String SESSIONS_REVOKED = "SESSIONS_REVOKED";
 
     /** audit_log.username is VARCHAR(50); see V4__audit_log.sql. */
     private static final int MAX_USERNAME_LENGTH = 50;

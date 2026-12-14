@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { FLAGS_CHANGED, RULE_LABEL, flagTypeLabel } from '../lib/flags'
 import { Alert } from '../components/Alert'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -7,7 +8,7 @@ import { EmptyState } from '../components/EmptyState'
 import { IconAlert, IconCheck, IconInbox, IconRefresh } from '../components/Icon'
 import { Skeleton } from '../components/Skeleton'
 import { Toast } from '../components/Toast'
-import { buttonClasses, card, cx, display, eyebrow, money } from '../components/ui'
+import { buttonClasses, cx, eyebrow, focusRing, money } from '../components/ui'
 import { bankingApi, type AnomalyFlag, type AnomalyFlagPage, type AnomalyStatus } from '../api/banking'
 import { errorMessage } from '../api/errors'
 import { formatDateTime } from '../lib/dates'
@@ -26,22 +27,19 @@ const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: 'ALL', label: 'All' },
 ]
 
-const RULE_LABEL: Record<string, string> = {
-  UNUSUAL_AMOUNT: 'Unusual amount',
-  VELOCITY: 'Rapid movement',
-}
 
 const STATUS_STYLE: Record<AnomalyStatus, string> = {
-  OPEN: 'bg-warning-soft text-warning-strong ring-warning/20',
-  REVIEWED: 'bg-success-soft text-success-strong ring-success/20',
-  DISMISSED: 'bg-surface-muted text-text-muted ring-line',
+  // One hue: an open flag carries the sun, settled ones fall back to ink.
+  OPEN: 'bg-action-soft text-action ring-action/25',
+  REVIEWED: 'bg-transparent text-text ring-line-strong',
+  DISMISSED: 'bg-transparent text-text-muted ring-line',
 }
 
 function StatusBadge({ status }: { status: AnomalyStatus }) {
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1',
+        'inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-semibold ring-1',
         STATUS_STYLE[status],
       )}
     >
@@ -122,6 +120,7 @@ export function ReviewQueuePage() {
             : `Flag ${pending.flag.transactionReference} dismissed.`,
       })
       setPending(null)
+      window.dispatchEvent(new Event(FLAGS_CHANGED))
       await load(filter, page)
     } catch (cause) {
       setToast({ tone: 'error', message: errorMessage(cause) })
@@ -137,22 +136,20 @@ export function ReviewQueuePage() {
 
   return (
     <div className="space-y-6">
-      <section className="hero-gradient overflow-hidden rounded-2xl p-5 shadow-lg sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-6">
+      <section className="border-b border-line pt-4 pb-6">
+        <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-on-dark-muted">
-              Risk review
-            </p>
-            <h1 className={cx('mt-2 text-display-md text-on-dark sm:text-display-lg', display)}>
+            <p className={eyebrow}>Risk review</p>
+            <h1 className="mt-1 text-[clamp(1.75rem,1.2rem+2vw,2.5rem)] leading-tight font-medium tracking-[-0.02em] text-text">
               Anomaly review
             </h1>
-            <p className="mt-3 max-w-xl text-sm text-on-dark-muted">
+            <p className="mt-2 max-w-xl text-base text-text-muted">
               Transactions the rules flagged for a human decision. Closing a flag records who
               reviewed it and when.
             </p>
           </div>
           <Button
-            variant="onDarkOutline"
+            variant="secondary"
             size="sm"
             onClick={() => void load(filter, page)}
             disabled={loading}
@@ -162,7 +159,7 @@ export function ReviewQueuePage() {
           </Button>
         </div>
 
-        <div className="mt-8 flex flex-wrap items-center gap-2" role="group" aria-label="Filter flags">
+        <div className="mt-6 inline-flex gap-1 rounded-md bg-surface-muted p-1 ring-1 ring-line" role="group" aria-label="Filter flags">
           {FILTERS.map((option) => (
             <button
               key={option.value}
@@ -170,11 +167,11 @@ export function ReviewQueuePage() {
               aria-pressed={filter === option.value}
               onClick={() => setFilter(option.value)}
               className={cx(
-                'press inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark',
+                'press inline-flex min-h-9 items-center rounded-sm px-3 text-sm font-medium',
+                focusRing,
                 filter === option.value
-                  ? 'bg-on-dark text-ink-900'
-                  : 'text-on-dark ring-1 ring-on-dark/50 hover:bg-depth-veil/40',
+                  ? 'bg-surface text-text shadow-elevate-1'
+                  : 'text-text-muted hover:text-text',
               )}
             >
               {option.label}
@@ -187,7 +184,7 @@ export function ReviewQueuePage() {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className={eyebrow}>{filter === 'OPEN' ? 'Waiting on you' : 'Flags'}</p>
-            <h2 id="flags-heading" className="mt-1 text-display-sm font-bold text-text">
+            <h2 id="flags-heading" className="mt-1 text-xl font-semibold tracking-[-0.01em] text-text">
               {totalElements === 0
                 ? 'No flags'
                 : `${totalElements} flag${totalElements === 1 ? '' : 's'}`}
@@ -200,7 +197,7 @@ export function ReviewQueuePage() {
           <div className="space-y-3" role="status">
             <span className="sr-only">Loading flags…</span>
             {[0, 1, 2].map((row) => (
-              <Skeleton key={row} className="h-32 rounded-xl" />
+              <Skeleton key={row} className="h-28" />
             ))}
           </div>
         ) : failure !== null ? (
@@ -211,7 +208,7 @@ export function ReviewQueuePage() {
             </Button>
           </Alert>
         ) : flags.length === 0 ? (
-          <div className={card}>
+          <div className="border-y border-line">
             <EmptyState
               title={filter === 'OPEN' ? 'Nothing waiting for review' : 'No flags in this view'}
               description={
@@ -223,13 +220,13 @@ export function ReviewQueuePage() {
             />
           </div>
         ) : (
-          <ul className="space-y-3">
+          <ul className="divide-y divide-line border-y border-line">
             {flags.map((flag) => (
-              <li key={flag.id} className={card}>
+              <li key={flag.id} className="py-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-warning-strong ring-1 ring-warning/20">
+                      <span className="text-sm font-semibold text-text">
                         {RULE_LABEL[flag.rule] ?? flag.rule}
                       </span>
                       <StatusBadge status={flag.status} />
@@ -237,12 +234,12 @@ export function ReviewQueuePage() {
                     <p className="mt-3 text-sm text-text">
                       <Link
                         to={`/accounts/${encodeURIComponent(flag.accountNumber)}`}
-                        className="font-semibold text-action hover:text-action-strong"
+                        className="inline-block py-1 font-semibold text-action hover:text-action-strong"
                       >
                         Account {flag.accountNumber}
                       </Link>{' '}
-                      · {flag.transactionType === 'WITHDRAW' ? 'Withdrawal' : 'Transfer out'} ·{' '}
-                      <span className="font-mono text-xs text-text-subtle">
+                      · {flagTypeLabel(flag.transactionType)} ·{' '}
+                      <span className="text-xs tracking-[0.02em] text-text-subtle tabular-nums">
                         {flag.transactionReference}
                       </span>
                     </p>
@@ -255,7 +252,7 @@ export function ReviewQueuePage() {
                     </p>
                   </div>
                   <div className="flex flex-col items-end gap-3">
-                    <p className={cx('text-lg font-bold text-text', money)}>
+                    <p className={cx('text-xl font-medium text-text', money)}>
                       {formatPesos(flag.amount)}
                     </p>
                     {flag.status === 'OPEN' ? (

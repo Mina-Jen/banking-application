@@ -24,6 +24,7 @@ vi.mock('../api/banking', () => ({
     deposit: vi.fn(),
     withdraw: vi.fn(),
     transfer: vi.fn(),
+    transactionHistory: vi.fn().mockResolvedValue({ transactions: [] }),
   },
 }))
 
@@ -122,7 +123,7 @@ describe('DashboardPage states', () => {
     // Each balance once in its row, once in the total: ₱1,750.00 sums the page.
     expect(screen.getByText('Total balance')).toBeInTheDocument()
     expect(screen.getAllByText('₱1,500.00')).toHaveLength(1)
-    expect(screen.getByText('₱1,750.00')).toBeInTheDocument()
+    expect(screen.getByLabelText('₱1,750.00')).toBeInTheDocument()
     // Nothing is looked up per number any more; the list is the only call.
     expect(getAccount).not.toHaveBeenCalled()
   })
@@ -200,7 +201,7 @@ describe('DashboardPage money actions', () => {
     }
   })
 
-  it('renders masked gradient cards with separate Manage links', async () => {
+  it('renders masked account rows with separate Manage links', async () => {
     accounts.mockResolvedValueOnce(pageOf([account('200001', '1500.00')]))
     renderDashboard()
 
@@ -208,7 +209,7 @@ describe('DashboardPage money actions', () => {
     expect(masked).toHaveTextContent('•••• 0001')
     expect(screen.queryByText('200001')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy number' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/accounts/200001')
+    expect(screen.getByRole('link', { name: 'Manage Account 200001' })).toHaveAttribute('href', '/accounts/200001')
   })
 
   it('opens Deposit in a dialog and makes the source account explicit', async () => {

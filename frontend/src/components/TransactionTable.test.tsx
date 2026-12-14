@@ -114,10 +114,11 @@ describe('TransactionTable', () => {
     expect(screen.getByText('Withdrawal')).toBeInTheDocument()
     expect(screen.getByText('Received from 200003')).toBeInTheDocument()
     expect(screen.getByText('Sent to 200004')).toBeInTheDocument()
-    expect(screen.getByText('+₱100.00')).toHaveClass('text-success', 'tabular-nums')
-    expect(screen.getByText('+₱30.00')).toHaveClass('text-success', 'tabular-nums')
-    expect(screen.getByText('−₱20.00')).toHaveClass('text-danger', 'tabular-nums')
-    expect(screen.getByText('−₱40.00')).toHaveClass('text-danger', 'tabular-nums')
+    // Direction reads by sign and weight, never by red against green.
+    expect(screen.getByText('+₱100.00')).toHaveClass('font-bold', 'text-text', 'tabular-nums')
+    expect(screen.getByText('+₱30.00')).toHaveClass('font-bold', 'text-text', 'tabular-nums')
+    expect(screen.getByText('−₱20.00')).toHaveClass('text-text-muted', 'tabular-nums')
+    expect(screen.getByText('−₱40.00')).toHaveClass('text-text-muted', 'tabular-nums')
   })
 
   it('renders rows whose referenceAccount is null, as the API sends it', () => {

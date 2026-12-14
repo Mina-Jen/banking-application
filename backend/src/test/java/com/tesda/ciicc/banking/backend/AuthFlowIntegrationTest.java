@@ -1,6 +1,9 @@
 package com.tesda.ciicc.banking.backend;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tesda.ciicc.banking.backend.auth.CapturingOtpDelivery;
+import com.tesda.ciicc.banking.backend.support.AuthTestSupport;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -48,6 +51,16 @@ class AuthFlowIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private CapturingOtpDelivery mailbox;
+
+    private AuthTestSupport auth;
+
+    @BeforeEach
+    void setUpAuthSupport() {
+        auth = new AuthTestSupport(mockMvc, mailbox);
+    }
 
     /** Reads the audit trail straight from the table, the way an operator would. */
     @Autowired
@@ -373,12 +386,9 @@ class AuthFlowIntegrationTest {
         register("fin1", "fin-password-12");
         String finAccount = openAccount("fin1", "fin-password-12", "Fin", "20.00");
 
-        MvcResult login = mockMvc.perform(post("/api/auth/login")
-                        .contentType("application/json")
-                        .content("{\"username\":\"fin1\",\"password\":\"fin-password-12\"}"))
-                .andExpect(status().isOk())
-                .andReturn();
-        var tokens = json.readTree(login.getResponse().getContentAsString());
+        String challengeId = auth.loginChallengeId("fin1", "fin-password-12");
+        var tokens = auth.verify(challengeId,
+                auth.latestCode(AuthTestSupport.emailFor("fin1")));
 
         MvcResult refresh = mockMvc.perform(post("/api/auth/refresh")
                         .contentType("application/json")
@@ -547,13 +557,15 @@ class AuthFlowIntegrationTest {
         // Same username twice → 409.
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/json")
-                        .content("{\"username\":\"judy1\",\"password\":\"judy-password-1\"}"))
+                        .content("{\"username\":\"judy1\",\"email\":\"judy1@example.test\","
+                                + "\"password\":\"judy-password-1\"}"))
                 .andExpect(status().isConflict());
 
         // Password too short → 422.
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/json")
-                        .content("{\"username\":\"karl1\",\"password\":\"short\"}"))
+                        .content("{\"username\":\"karl1\",\"email\":\"karl1@example.test\","
+                                + "\"password\":\"short\"}"))
                 .andExpect(status().isUnprocessableEntity());
     }
 
@@ -663,11 +675,7 @@ class AuthFlowIntegrationTest {
     // =====================================================================
 
     private void register(String username, String password) throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType("application/json")
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.role").value("CUSTOMER"));
+        auth.register(username, password);
     }
 
     /**
@@ -698,12 +706,7 @@ class AuthFlowIntegrationTest {
     }
 
     private String accessToken(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
-                        .contentType("application/json")
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
-                .andExpect(status().isOk())
-                .andReturn();
-        return json.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return auth.accessToken(username, password);
     }
 
     private static String bearer(String token) {

@@ -150,7 +150,7 @@ export function Sheet({
   return createPortal(
     <div
       className={cx(
-        'sheet-backdrop fixed inset-0 flex justify-center bg-ink-950/60 p-0 sm:p-4',
+        'sheet-backdrop fixed inset-0 flex justify-center bg-scrim p-0 sm:p-4',
         layer === 'confirmation' ? 'z-[70]' : 'z-50',
         isBottom ? 'items-end' : 'items-center',
       )}
@@ -170,10 +170,10 @@ export function Sheet({
         aria-busy={busy || undefined}
         tabIndex={-1}
         className={cx(
-          'sheet-panel max-h-[86dvh] w-full overflow-y-auto bg-surface p-6 shadow-xl ring-1 ring-line outline-none',
+          'sheet-panel glass-raised max-h-[86dvh] w-full overflow-y-auto p-6 shadow-elevate-3 ring-1 ring-line outline-none',
           isBottom
-            ? 'rounded-t-2xl sm:max-w-md sm:rounded-xl'
-            : 'max-w-md rounded-xl',
+            ? 'rounded-t-card sm:max-w-md sm:rounded-card'
+            : 'max-w-md rounded-card',
           className,
         )}
       >

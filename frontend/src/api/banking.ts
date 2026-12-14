@@ -19,8 +19,9 @@ import type {
   AnomalyFlag,
   AnomalyFlagPage,
   AnomalyStatus,
+  OtpChallenge,
+  OtpResend,
   ReconciliationReport,
-  RegisteredUser,
   TokenPair,
   Transaction,
   TransactionPage,
@@ -32,8 +33,9 @@ export type {
   AnomalyFlag,
   AnomalyFlagPage,
   AnomalyStatus,
+  OtpChallenge,
+  OtpResend,
   ReconciliationReport,
-  RegisteredUser,
   TokenPair,
   Transaction,
   TransactionPage,
@@ -89,26 +91,79 @@ async function unwrap<T>(result: {
   return result.data as T
 }
 
+/** For the endpoints that answer 202/204 with no body. */
+async function ensureOk(result: { error?: unknown; response: Response }): Promise<void> {
+  if (!result.response.ok) {
+    throw await ApiError.from(result.response, result.error)
+  }
+}
+
 export const bankingApi = {
   /**
-   * Creates a CUSTOMER login. The role always comes from the backend, never
-   * from the browser, so this cannot be used to make an admin.
-   * 409 = username taken, 422 = username or password format rejected.
+   * Creates a CUSTOMER login and mails the verification code. The role always
+   * comes from the backend, never from the browser, so this cannot be used to
+   * make an admin. 409 = username or email taken, 422 = format rejected,
+   * 503 = the code could not be mailed.
    */
-  async register(username: string, password: string): Promise<RegisteredUser> {
-    return unwrap<RegisteredUser>(
-      await client.POST('/api/auth/register', { body: { username, password } }),
+  async register(username: string, email: string, password: string): Promise<OtpChallenge> {
+    return unwrap<OtpChallenge>(
+      await client.POST('/api/auth/register', { body: { username, email, password } }),
     )
   },
 
   /**
-   * Exchanges credentials for the token pair.
-   * 401 = invalid credentials, 403 = disabled, 429 = rate limited.
+   * Proves the password and returns the challenge that was mailed. It never
+   * returns tokens: the session only exists after {@link verifyOtp}.
+   * 401 = invalid credentials, 403 = disabled, 409 = no email on the account,
+   * 429 = rate limited, 503 = the code could not be mailed.
    */
-  async login(username: string, password: string): Promise<TokenPair> {
-    return unwrap<TokenPair>(
+  async login(username: string, password: string): Promise<OtpChallenge> {
+    return unwrap<OtpChallenge>(
       await client.POST('/api/auth/login', { body: { username, password } }),
     )
+  },
+
+  /**
+   * Exchanges the emailed six-digit code for the token pair. 400 = wrong,
+   * expired or already used, 403 = disabled, 429 = too many guesses.
+   */
+  async verifyOtp(challengeId: string, code: string): Promise<TokenPair> {
+    return unwrap<TokenPair>(
+      await client.POST('/api/auth/otp/verify', { body: { challengeId, code } }),
+    )
+  },
+
+  /**
+   * Sends a replacement code for a live challenge and invalidates the previous
+   * one. 429 = cooldown not over, out of resends, or locked.
+   */
+  async resendOtp(challengeId: string): Promise<OtpResend> {
+    return unwrap<OtpResend>(
+      await client.POST('/api/auth/otp/resend', { body: { challengeId } }),
+    )
+  },
+
+  /**
+   * Starts a password reset. The backend answers 202 whether or not the address
+   * has an account, so the UI must not treat success as proof either way.
+   */
+  async forgotPassword(email: string): Promise<void> {
+    await ensureOk(await client.POST('/api/auth/password/forgot', { body: { email } }))
+  },
+
+  /**
+   * Completes a reset with the emailed code. 400 = wrong/expired/used code
+   * (also for an unknown address), 422 = password rejected.
+   */
+  async resetPassword(email: string, code: string, newPassword: string): Promise<void> {
+    await ensureOk(
+      await client.POST('/api/auth/password/reset', { body: { email, code, newPassword } }),
+    )
+  },
+
+  /** Revokes one refresh token server-side. */
+  async logout(refreshToken: string): Promise<void> {
+    await ensureOk(await client.POST('/api/auth/logout', { body: { refreshToken } }))
   },
 
   /**

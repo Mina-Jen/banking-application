@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -28,6 +29,7 @@ import java.util.Map;
  * fixed vocabulary and never accepts a user id.</p>
  */
 @Component
+@ConditionalOnProperty(name = "app.ai.provider", havingValue = "anthropic", matchIfMissing = true)
 public class ClaudeAssistantModelClient implements AssistantModelClient {
 
     private static final Logger log = LoggerFactory.getLogger(ClaudeAssistantModelClient.class);
@@ -38,6 +40,8 @@ public class ClaudeAssistantModelClient implements AssistantModelClient {
             "The banking assistant is temporarily unavailable. Please try again later.";
 
     private static final String API_VERSION = "2023-06-01";
+    private static final String DEFAULT_MODEL = "claude-haiku-4-5";
+    private static final String DEFAULT_BASE_URL = "https://api.anthropic.com";
 
     private final RestClient http;
     private final String apiKey;
@@ -47,16 +51,21 @@ public class ClaudeAssistantModelClient implements AssistantModelClient {
     public ClaudeAssistantModelClient(
             RestClient.Builder builder,
             @Value("${app.ai.api-key:}") String apiKey,
-            @Value("${app.ai.model:claude-haiku-4-5}") String model,
-            @Value("${app.ai.base-url:https://api.anthropic.com}") String baseUrl,
+            @Value("${app.ai.model:}") String model,
+            @Value("${app.ai.base-url:}") String baseUrl,
             @Value("${app.ai.assistant-max-tokens:1024}") int maxTokens) {
+
+        // application.yml leaves these empty rather than naming a provider's
+        // default, so the default lives with the provider that owns it.
+        String effectiveModel = model == null || model.isBlank() ? DEFAULT_MODEL : model;
+        String effectiveBaseUrl = baseUrl == null || baseUrl.isBlank() ? DEFAULT_BASE_URL : baseUrl;
 
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(5_000);
         requestFactory.setReadTimeout(30_000);
-        this.http = builder.baseUrl(baseUrl).requestFactory(requestFactory).build();
+        this.http = builder.baseUrl(effectiveBaseUrl).requestFactory(requestFactory).build();
         this.apiKey = apiKey;
-        this.model = model;
+        this.model = effectiveModel;
         this.maxTokens = maxTokens;
     }
 

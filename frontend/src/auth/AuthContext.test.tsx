@@ -11,11 +11,25 @@ vi.mock('../api/banking', () => ({
   bankingApi: {
     login: vi.fn(),
     register: vi.fn(),
+    verifyOtp: vi.fn(),
+    resendOtp: vi.fn(),
+    logout: vi.fn(),
   },
 }))
 
 const login = vi.mocked(bankingApi.login)
 const register = vi.mocked(bankingApi.register)
+const verifyOtp = vi.mocked(bankingApi.verifyOtp)
+const resendOtp = vi.mocked(bankingApi.resendOtp)
+const logout = vi.mocked(bankingApi.logout)
+
+const CHALLENGE = {
+  status: 'OTP_REQUIRED',
+  challengeId: 'challenge-1',
+  maskedEmail: 'a***e@example.test',
+  expiresAt: '2026-10-27T08:05:00Z',
+  resendAvailableAt: '2026-10-27T08:00:30Z',
+}
 
 const TOKENS = {
   accessToken: fakeAccessToken({ username: 'alice' }),
@@ -47,18 +61,20 @@ describe('useAuth', () => {
     expect(() => renderHook(() => useAuth())).toThrow(/inside an <AuthProvider>/)
   })
 
-  it('signIn stores the token pair and exposes the username', async () => {
-    login.mockResolvedValue(TOKENS)
+  it('signIn proves the password and returns the challenge without a session', async () => {
+    login.mockResolvedValue(CHALLENGE)
     const { result } = renderHook(() => useAuth(), { wrapper })
 
+    let challenge = null
     await act(async () => {
-      await result.current.signIn('alice', 'correct-horse-battery')
+      challenge = await result.current.signIn('alice', 'correct-horse-battery')
     })
 
     expect(login).toHaveBeenCalledWith('alice', 'correct-horse-battery')
-    expect(result.current.isAuthenticated).toBe(true)
-    expect(result.current.username).toBe('alice')
-    expect(result.current.session?.refreshToken).toBe('refresh-1')
+    expect(challenge).toEqual(CHALLENGE)
+    // The password alone never signs anyone in.
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(sessionStore.load()).toBeNull()
   })
 
   it('signIn leaves the user signed out when the backend rejects the password', async () => {
@@ -74,74 +90,86 @@ describe('useAuth', () => {
     expect(result.current.isAuthenticated).toBe(false)
   })
 
-  it('signUp signs straight in when both calls succeed', async () => {
-    register.mockResolvedValue({ username: 'alice', role: 'CUSTOMER' })
-    login.mockResolvedValue(TOKENS)
+  it('verifyCode exchanges the code and stores the pair', async () => {
+    verifyOtp.mockResolvedValue(TOKENS)
     const { result } = renderHook(() => useAuth(), { wrapper })
 
-    let outcome = null
     await act(async () => {
-      outcome = await result.current.signUp('alice', 'correct-horse-battery')
+      await result.current.verifyCode('challenge-1', '123456')
     })
 
-    expect(outcome).toEqual({ outcome: 'signed-in' })
+    expect(verifyOtp).toHaveBeenCalledWith('challenge-1', '123456')
     expect(result.current.isAuthenticated).toBe(true)
-    // /register returns only {username, role}, so the second call is required.
-    expect(register).toHaveBeenCalledTimes(1)
-    expect(login).toHaveBeenCalledTimes(1)
+    expect(result.current.username).toBe('alice')
+    expect(result.current.session?.refreshToken).toBe('refresh-1')
   })
 
-  it('signUp always asks for a CUSTOMER account and never sends a role', async () => {
-    register.mockResolvedValue({ username: 'alice', role: 'CUSTOMER' })
-    login.mockResolvedValue(TOKENS)
+  it('verifyCode leaves the user signed out when the code is rejected', async () => {
+    verifyOtp.mockRejectedValue(new ApiError(400, 'Bad Request', 'Invalid or expired code.'))
     const { result } = renderHook(() => useAuth(), { wrapper })
 
-    await act(async () => {
-      await result.current.signUp('alice', 'correct-horse-battery')
-    })
+    await expect(
+      act(async () => {
+        await result.current.verifyCode('challenge-1', '000000')
+      }),
+    ).rejects.toThrow('Invalid or expired code.')
 
-    expect(register).toHaveBeenCalledWith('alice', 'correct-horse-battery')
-  })
-
-  /**
-   * The registration succeeded but signing into it did not. Telling the user to
-   * register again would produce a 409, so the page sends them to /login.
-   */
-  it('signUp reports registered-only when the follow-up login fails', async () => {
-    register.mockResolvedValue({ username: 'alice', role: 'CUSTOMER' })
-    login.mockRejectedValue(new ApiError(429, 'Too Many Requests', 'Too many failed login attempts.'))
-    const { result } = renderHook(() => useAuth(), { wrapper })
-
-    let outcome = null
-    await act(async () => {
-      outcome = await result.current.signUp('alice', 'correct-horse-battery')
-    })
-
-    expect(outcome).toEqual({ outcome: 'registered-only' })
     expect(result.current.isAuthenticated).toBe(false)
   })
 
-  it('signUp propagates a taken username', async () => {
+  it('signUp always asks for CUSTOMER and includes the email', async () => {
+    register.mockResolvedValue(CHALLENGE)
+    const { result } = renderHook(() => useAuth(), { wrapper })
+
+    let challenge = null
+    await act(async () => {
+      challenge = await result.current.signUp('alice', 'alice@example.test', 'correct-horse-battery')
+    })
+
+    expect(register).toHaveBeenCalledWith('alice', 'alice@example.test', 'correct-horse-battery')
+    expect(challenge).toEqual(CHALLENGE)
+    expect(result.current.isAuthenticated).toBe(false)
+  })
+
+  it('signUp propagates a taken username or email', async () => {
     register.mockRejectedValue(
-      new ApiError(409, 'Conflict', 'Username alice is already taken.'),
+      new ApiError(409, 'Conflict', 'That username or email is already registered.'),
     )
     const { result } = renderHook(() => useAuth(), { wrapper })
 
     await expect(
       act(async () => {
-        await result.current.signUp('alice', 'correct-horse-battery')
+        await result.current.signUp('alice', 'alice@example.test', 'correct-horse-battery')
       }),
-    ).rejects.toThrow('Username alice is already taken.')
-
-    expect(login).not.toHaveBeenCalled()
+    ).rejects.toThrow('That username or email is already registered.')
   })
 
-  it('signOut clears the session', async () => {
-    login.mockResolvedValue(TOKENS)
+  it('resendCode rents a new code for the same challenge', async () => {
+    resendOtp.mockResolvedValue({
+      expiresAt: '2026-10-27T08:05:30Z',
+      resendAvailableAt: '2026-10-27T08:01:00Z',
+    })
+    const { result } = renderHook(() => useAuth(), { wrapper })
+
+    let resent = null
+    await act(async () => {
+      resent = await result.current.resendCode('challenge-1')
+    })
+
+    expect(resendOtp).toHaveBeenCalledWith('challenge-1')
+    expect(resent).toEqual({
+      expiresAt: '2026-10-27T08:05:30Z',
+      resendAvailableAt: '2026-10-27T08:01:00Z',
+    })
+  })
+
+  it('signOut revokes the refresh token and clears the session', async () => {
+    verifyOtp.mockResolvedValue(TOKENS)
+    logout.mockResolvedValue()
     const { result } = renderHook(() => useAuth(), { wrapper })
 
     await act(async () => {
-      await result.current.signIn('alice', 'correct-horse-battery')
+      await result.current.verifyCode('challenge-1', '123456')
     })
     expect(result.current.isAuthenticated).toBe(true)
 
@@ -149,19 +177,20 @@ describe('useAuth', () => {
       result.current.signOut()
     })
 
+    expect(logout).toHaveBeenCalledWith('refresh-1')
     expect(result.current.isAuthenticated).toBe(false)
     expect(sessionStore.load()).toBeNull()
   })
 
   it('exposes isAdmin only for an ADMIN token', async () => {
-    login.mockResolvedValue({
+    verifyOtp.mockResolvedValue({
       ...TOKENS,
       accessToken: fakeAccessToken({ username: 'admin', role: 'ADMIN', uid: 3 }),
     })
     const { result } = renderHook(() => useAuth(), { wrapper })
 
     await act(async () => {
-      await result.current.signIn('admin', 'operator-password')
+      await result.current.verifyCode('challenge-1', '123456')
     })
 
     expect(result.current.role).toBe('ADMIN')

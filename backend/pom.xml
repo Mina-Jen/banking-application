@@ -44,6 +44,15 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+        <!-- Bounded, self-expiring counters for the OTP rate limits. -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
 
         <!-- JWT (JSON Web Token) support: jjwt-api holds the interfaces we
              compile against; impl + jackson do the actual signing/parsing. -->
@@ -137,6 +146,21 @@
                  `mvn test` behaves as before; CI and developers run it
                  explicitly with `./mvnw checkstyle:check`. Rules live in
                  checkstyle.xml. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- Every test runs behind the in-memory mail delivery. The
+                         secrets are test-only values; production reads them
+                         from the environment. -->
+                    <systemPropertyVariables>
+                        <spring.profiles.active>test</spring.profiles.active>
+                        <OTP_HMAC_SECRET>test-only-otp-hmac-secret-0123456789abcdef0123456789</OTP_HMAC_SECRET>
+                        <ADMIN_EMAIL>admin@sinag.test</ADMIN_EMAIL>
+                        <app.auth.otp.verify-per-ip-per-minute>100000</app.auth.otp.verify-per-ip-per-minute>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>

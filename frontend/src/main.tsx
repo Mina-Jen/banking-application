@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { initTheme } from './lib/theme'
 // Self-hosted brand face. Imported before the stylesheet so Tailwind's
 // --font-sans resolves against a family that is already declared.
 import '@fontsource-variable/manrope'
@@ -16,6 +17,10 @@ const container = document.getElementById('root')
 if (!container) {
   throw new Error('Missing #root element in index.html')
 }
+
+// Sets the theme class before the first render, so the app never paints one
+// palette and then corrects itself.
+initTheme()
 
 // StrictMode double-invokes effects in development, which is how the account
 // loader's cleanup guard gets exercised on every run.

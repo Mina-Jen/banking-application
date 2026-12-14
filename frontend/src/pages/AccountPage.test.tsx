@@ -111,7 +111,7 @@ describe('AccountPage states', () => {
 
     expect(await screen.findByRole('heading', { name: 'Alice Santos' })).toBeInTheDocument()
     expect(screen.getByText('200001')).toBeInTheDocument()
-    expect(screen.getByText('₱1,000.00')).toBeInTheDocument()
+    expect(screen.getByLabelText('₱1,000.00')).toBeInTheDocument()
 
     // One panel with three segments: the deposit form is the one you land on.
     const tablist = screen.getByRole('tablist', { name: 'Money action' })
@@ -130,10 +130,8 @@ describe('AccountPage states', () => {
     expect(await screen.findByText('0 transactions, newest first')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'No transactions yet' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Older' })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Transaction history' }).closest('section')).toHaveClass(
-      '-mt-12',
+    expect(screen.getByRole('heading', { name: 'Transaction history' }).closest('section')).not.toHaveClass(
       'rounded-card',
-      'bg-surface',
     )
   })
 
@@ -204,7 +202,7 @@ describe('AccountPage states', () => {
 
     expect(await screen.findByRole('heading', { name: 'Alice Santos' })).toBeInTheDocument()
     expect(screen.getByText('History is unavailable right now.')).toBeInTheDocument()
-    expect(screen.getByText('₱1,000.00')).toBeInTheDocument()
+    expect(screen.getByLabelText('₱1,000.00')).toBeInTheDocument()
   })
 
   it('gives an admin the history but none of the money forms', async () => {

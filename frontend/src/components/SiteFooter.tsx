@@ -15,7 +15,7 @@ export function SiteFooter({
   return (
     <footer
       className={cx(
-        'text-xs',
+        'text-[0.8125rem]',
         variant === 'dark' ? 'text-on-dark-muted' : 'text-text-subtle',
         className,
       )}

@@ -34,10 +34,21 @@ export type Account = Defined<components['schemas']['AccountResponse']>
 export type AccountPage = Defined<components['schemas']['AccountPageResponse']>
 export type Transaction = Defined<components['schemas']['TransactionResponse']>
 export type TransactionPage = Defined<components['schemas']['TransactionPageResponse']>
-export type RegisteredUser = Defined<components['schemas']['RegisterResponse']>
 export type TokenPair = Defined<components['schemas']['TokenResponse']>
 export type ReconciliationReport = Defined<components['schemas']['ReconciliationResponse']>
 export type Discrepancy = Defined<components['schemas']['DiscrepancyResponse']>
+
+/**
+ * A mailed one-time-code challenge. `status` is 'OTP_REQUIRED' on login and
+ * omitted by the backend on registration, so it stays optional.
+ */
+export type OtpChallenge = Omit<
+  Defined<components['schemas']['OtpChallengeResponse']>,
+  'status'
+> & { status?: string }
+
+/** What a resend answers: when the new code dies and when another may be asked for. */
+export type OtpResend = Defined<components['schemas']['OtpResendResponse']>
 
 /**
  * The backend sends explicit nulls for the review fields of an OPEN flag, so

@@ -2,85 +2,89 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { LogoWordmark } from './Logo'
 import { SiteFooter } from './SiteFooter'
-import { cx, display, eyebrowOnDark, focusRingOnDark } from './ui'
+import { ThemeToggle } from './ThemeToggle'
+import { cx, focusRingOnDark } from './ui'
 
-const LEDGER_FACTS = [
-  'Deposits, withdrawals and transfers in one ledger',
-  'A reference number on every movement',
-  'Balances kept to the centavo',
+/** What the app really does, set small along the foot of the photograph. */
+const FACTS = [
+  'Every movement gets a reference',
+  'Balances to the centavo',
+  'A code to your email on every sign-in',
 ]
+
+/** The same Manila Bay morning the dashboard opens on. */
+const PHOTO = 'url(/images/unang-sinag.jpg)'
 
 function HomeLink() {
   return (
     <Link to="/" className={cx('inline-flex rounded-md', focusRingOnDark)}>
-      <LogoWordmark size={34} variant="dark" />
+      <LogoWordmark size={30} variant="dark" />
     </Link>
   )
 }
 
 /**
- * The frame for the login and register pages, the only screens reachable
- * without a token. The whole page is the hero gradient and the form sits
- * directly on it, which is why its main action is the white pill.
+ * The frame for the screens reachable without a token: sign in, the emailed
+ * code, register, forgot and reset password.
  *
- * From `lg` up the page splits: the brand panel on the bright side of the
- * gradient, and the form on a darker plate where the white controls read best.
- * Below `lg` the brand panel is dropped and only the form remains, so a phone
- * loads straight into the fields.
+ * Bukang-liwayway, daybreak: from `lg` up, the Manila Bay morning fills the
+ * left with the tagline in its sky, and the form waits on plain paper on the
+ * right, so signing in reads as stepping into the light the dashboard opens on.
+ * Below `lg` the photograph becomes a short band above the form, so a phone
+ * still loads straight into the fields.
  *
- * The brand panel has no heading on purpose: the page's one heading is the
- * tagline above the form, which is what tests and screen readers look for.
+ * The page's one heading is `title` ("Sign in", "Create your account"…); the
+ * tagline on the photograph is not a heading.
  */
 export function AuthLayout({
-  eyebrow,
-  headline,
+  title,
   subtitle,
   children,
   footer,
 }: {
-  eyebrow: string
-  headline: string
+  title: string
   subtitle: string
   children: ReactNode
   footer: ReactNode
 }) {
   return (
-    <div className="hero-gradient min-h-dvh lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(28rem,1fr)]">
-      <div className="hidden flex-col p-14 lg:flex">
+    <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(28rem,35rem)]">
+      <section
+        aria-label="Sinag"
+        className="relative isolate flex min-h-52 flex-col bg-depth-4 bg-cover p-5 text-on-dark sm:p-8 lg:min-h-dvh lg:p-12"
+        style={{ backgroundImage: PHOTO, backgroundPosition: '30% 60%' }}
+      >
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,var(--color-photo-scrim)_0%,transparent_38%,transparent_55%,var(--color-photo-scrim)_100%)]"
+        />
         <HomeLink />
-        {/* Optically centred in the space under the mark. Pinned to the bottom
-            edge, the copy left a void in the middle of the panel that the eye
-            reads as an unfinished page rather than as breathing room. */}
-        <div className="flex flex-1 flex-col justify-center pb-8">
-          <p className={cx('max-w-[11ch] text-display-xl text-on-dark', display)}>
-            Every peso, accounted for.
-          </p>
-          <ul className="mt-10 max-w-md divide-y divide-on-dark/15 border-y border-on-dark/15">
-            {LEDGER_FACTS.map((fact) => (
-              <li key={fact} className="py-3 text-sm text-on-dark-muted">
-                {fact}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+        <p className="mt-auto hidden max-w-[14ch] text-[clamp(2.5rem,1rem+3vw,3.5rem)] leading-[1.05] font-medium tracking-[-0.02em] lg:block">
+          Bukas na <span className="whitespace-nowrap">abot-kamay.</span>
+        </p>
+        <ul className="mt-6 hidden flex-wrap gap-x-8 gap-y-2 text-[0.9375rem] text-on-dark-muted lg:flex">
+          {FACTS.map((fact) => (
+            <li key={fact}>{fact}</li>
+          ))}
+        </ul>
+        <p className="mt-auto text-lg font-medium tracking-[-0.01em] lg:hidden">Bukas na abot-kamay.</p>
+      </section>
 
-      <main className="flex min-h-dvh flex-col px-5 py-8 sm:px-10 lg:border-l lg:border-on-dark/10 lg:bg-depth-veil/55 lg:px-14">
-        <div className="lg:hidden">
-          <HomeLink />
+      <main className="flex flex-col px-5 py-6 sm:px-10 lg:min-h-dvh lg:px-16 lg:py-12">
+        <div className="flex justify-end">
+          <ThemeToggle />
         </div>
 
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <p className={eyebrowOnDark}>{eyebrow}</p>
-          <h1 className={cx('mt-3 text-display-lg text-on-dark', display)}>{headline}</h1>
-          <p className="mt-3 text-base text-pretty text-on-dark-muted">{subtitle}</p>
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-8 lg:mx-0 lg:max-w-md">
+          <h1 className="m-0 text-[2rem] leading-tight font-medium tracking-[-0.02em] text-text">{title}</h1>
+          <p className="mt-2 text-base text-pretty text-text-muted">{subtitle}</p>
 
           <div className="mt-8">{children}</div>
 
-          <p className="mt-8 text-sm text-on-dark-muted">{footer}</p>
+          <p className="mt-8 text-sm text-text-muted">{footer}</p>
         </div>
 
-        <SiteFooter variant="dark" className="pt-6" />
+        <SiteFooter className="pt-6" />
       </main>
     </div>
   )

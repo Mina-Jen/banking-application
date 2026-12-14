@@ -11,12 +11,15 @@ import {
 } from '../api/banking'
 import { ApiError } from '../api/errors'
 
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ username: 'ops.admin' }) }))
+
 vi.mock('../api/banking', () => ({
   bankingApi: {
     accounts: vi.fn(),
     getAccount: vi.fn(),
     reconciliation: vi.fn(),
     anomalyFlags: vi.fn(),
+    reviewAnomalyFlag: vi.fn(),
   },
 }))
 
@@ -24,6 +27,7 @@ const accounts = vi.mocked(bankingApi.accounts)
 const getAccount = vi.mocked(bankingApi.getAccount)
 const reconciliation = vi.mocked(bankingApi.reconciliation)
 const anomalyFlags = vi.mocked(bankingApi.anomalyFlags)
+const reviewAnomalyFlag = vi.mocked(bankingApi.reviewAnomalyFlag)
 
 function account(accountNumber: string, balance: string): Account {
   return {
@@ -79,7 +83,7 @@ describe('AdminDashboardPage', () => {
   it('summarises accounts, funds and open alerts without offering money actions', async () => {
     renderOverview()
 
-    expect(await screen.findByRole('heading', { name: 'System overview' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /, ops\.admin$/ })).toBeInTheDocument()
     expect(await screen.findByText('Balanced')).toBeInTheDocument()
 
     /** The hero figure under a KPI label. */
@@ -151,7 +155,7 @@ describe('AdminDashboardPage', () => {
     await screen.findByText('200001')
 
     await userEvent.type(screen.getByLabelText('Open an account by number'), '200002')
-    await userEvent.click(screen.getByRole('button', { name: 'Open' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Open account' }))
 
     expect(getAccount).toHaveBeenCalledWith('200002')
     expect(await screen.findByText('Account detail')).toBeInTheDocument()
@@ -163,10 +167,38 @@ describe('AdminDashboardPage', () => {
     await screen.findByText('200001')
 
     await userEvent.type(screen.getByLabelText('Open an account by number'), '999999')
-    await userEvent.click(screen.getByRole('button', { name: 'Open' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Open account' }))
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Account 999999 does not exist.')
-    expect(screen.getByRole('heading', { name: 'System overview' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /, ops\.admin$/ })).toBeInTheDocument()
+  })
+
+  it('closes an open flag from the overview after confirming', async () => {
+    const flag = {
+      id: 7,
+      transactionId: 70,
+      transactionReference: 'TXN-70',
+      accountNumber: '200001',
+      transactionType: 'TRANSFER_OUT',
+      amount: '95000.00',
+      rule: 'UNUSUAL_AMOUNT' as const,
+      status: 'OPEN' as const,
+      details: 'Amount is 6.3x the 90-day average.',
+      createdAt: '2026-10-24T08:00:00Z',
+      reviewedAt: null,
+      reviewedBy: null,
+    }
+    anomalyFlags.mockResolvedValue({ flags: [flag], page: 0, size: 5, totalElements: 1, totalPages: 1 })
+    reviewAnomalyFlag.mockResolvedValue({ ...flag, status: 'REVIEWED', reviewedBy: 'ops.admin' })
+    renderOverview()
+
+    expect(await screen.findByRole('heading', { name: 'Needs you · 1 open flag' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark reviewed' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark reviewed' }))
+
+    expect(reviewAnomalyFlag).toHaveBeenCalledWith(7, 'REVIEWED')
+    expect(await screen.findByText('Flag TXN-70 marked as reviewed.')).toBeInTheDocument()
   })
 })

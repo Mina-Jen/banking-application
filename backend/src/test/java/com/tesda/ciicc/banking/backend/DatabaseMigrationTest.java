@@ -33,7 +33,74 @@ class DatabaseMigrationTest {
         assertThat(tables)
                 .contains("accounts", "transactions", "idempotency_keys",
                         "users", "account_owners", "audit_log", "anomaly_flags",
+                        "auth_challenges", "refresh_tokens",
                         "flyway_schema_history");
+    }
+
+    @Test
+    void usersCarryTheNullableEmailColumns() {
+        var email = jdbcTemplate.queryForMap("""
+                SELECT IS_NULLABLE, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'users'
+                  AND COLUMN_NAME = 'email'
+                """);
+        assertThat(email)
+                .containsEntry("IS_NULLABLE", "YES")
+                .containsEntry("DATA_TYPE", "varchar")
+                .containsEntry("CHARACTER_MAXIMUM_LENGTH", 254L);
+
+        List<String> added = jdbcTemplate.queryForList("""
+                SELECT COLUMN_NAME
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'users'
+                """, String.class);
+        assertThat(added).contains("email_verified_at", "password_changed_at");
+
+        List<String> uniqueIndexes = jdbcTemplate.queryForList("""
+                SELECT INDEX_NAME
+                FROM information_schema.STATISTICS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'users'
+                  AND NON_UNIQUE = 0
+                """, String.class);
+        assertThat(uniqueIndexes).contains("uq_users_email");
+    }
+
+    @Test
+    void authChallengesStoreOnlyHashesAndAnAttemptBudget() {
+        var purpose = jdbcTemplate.queryForMap("""
+                SELECT DATA_TYPE, COLUMN_TYPE
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'auth_challenges'
+                  AND COLUMN_NAME = 'purpose'
+                """);
+        assertThat(purpose)
+                .containsEntry("DATA_TYPE", "enum")
+                .containsEntry("COLUMN_TYPE", "enum('LOGIN','EMAIL_VERIFY','PASSWORD_RESET')");
+
+        var hash = jdbcTemplate.queryForMap("""
+                SELECT CHARACTER_MAXIMUM_LENGTH
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'auth_challenges'
+                  AND COLUMN_NAME = 'challenge_hash'
+                """);
+        assertThat(hash).containsEntry("CHARACTER_MAXIMUM_LENGTH", 64L);
+    }
+
+    @Test
+    void refreshTokensAreUniquePerHashAndGroupedIntoFamilies() {
+        List<String> indexes = jdbcTemplate.queryForList("""
+                SELECT INDEX_NAME
+                FROM information_schema.STATISTICS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'refresh_tokens'
+                """, String.class);
+        assertThat(indexes).contains("uq_refresh_tokens_hash", "idx_refresh_tokens_family");
     }
 
     @Test

@@ -69,8 +69,8 @@ export function TransactionTable({
                 >
                   <span
                     className={cx(
-                      'flex h-10 w-10 items-center justify-center rounded-full',
-                      inflow ? 'bg-success-soft text-success-strong' : 'bg-danger-soft text-danger-strong',
+                      'flex h-10 w-6 items-center justify-center',
+                      inflow ? 'text-action' : 'text-text-subtle',
                     )}
                   >
                     <DirectionIcon className="h-5 w-5" />
@@ -82,7 +82,7 @@ export function TransactionTable({
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-text-subtle">
                       {formatTime(transaction.createdAt)}
-                      <span className={cx(figure, 'ml-2 text-[11px]')}>{transaction.reference}</span>
+                      <span className={cx(figure, 'ml-2 text-xs')}>{transaction.reference}</span>
                     </span>
                   </span>
 
@@ -96,7 +96,7 @@ export function TransactionTable({
                   <span
                     className={cx(
                       'whitespace-nowrap text-right text-sm font-bold tabular-nums',
-                      inflow ? 'text-success' : 'text-danger',
+                      inflow ? 'font-bold text-text' : 'text-text-muted',
                     )}
                   >
                     {inflow ? '+' : '−'}

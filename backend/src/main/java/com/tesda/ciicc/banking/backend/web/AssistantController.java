@@ -38,16 +38,17 @@ public class AssistantController {
     }
 
     @Operation(summary = "Ask the banking assistant a question",
-            description = "Runs a tool-calling conversation with Claude. The tools read balances, "
-                    + "search transactions and summarize spending, always for the authenticated caller. "
-                    + "A requested transfer comes back as a proposal only; confirm it with POST "
-                    + "/api/transfers. Requires ANTHROPIC_API_KEY.")
+            description = "Runs a tool-calling conversation with the configured model (app.ai.provider: "
+                    + "Claude, or any OpenAI-compatible server such as a local Ollama). The tools read "
+                    + "balances, search transactions and summarize spending, always for the "
+                    + "authenticated caller. A requested transfer comes back as a proposal only; "
+                    + "confirm it with POST /api/transfers.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The assistant's answer"),
             @ApiResponse(responseCode = "401", description = "No valid access token"),
             @ApiResponse(responseCode = "422", description = "The message is empty or too long"),
             @ApiResponse(responseCode = "429", description = "More than 60 requests in one minute for this user; Retry-After says how long to wait"),
-            @ApiResponse(responseCode = "503", description = "The Claude API key is missing, or the assistant did not answer")
+            @ApiResponse(responseCode = "503", description = "No model is configured or reachable, or the assistant did not answer")
     })
     @PostMapping("/chat")
     public AssistantChatResponse chat(@AuthenticationPrincipal CurrentUser caller,

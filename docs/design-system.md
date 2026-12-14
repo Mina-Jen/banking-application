@@ -67,7 +67,7 @@ re-render.
 | `field-border` | `#7f93ab` | Input boundary |
 | `text` | `#0f172a` | Body and headings |
 | `text-muted` | `#475569` | Secondary copy |
-| `text-subtle` | `#576779` | Hints, table headers |
+| `text-subtle` | `#4f5f72` | Hints, table headers |
 | `on-dark` | `#ffffff` | Text on the gradient |
 | `on-dark-muted` | `#cbd5e1` | Eyebrows and secondary text on the gradient |
 
@@ -155,13 +155,80 @@ Rules:
   you *shouldn't* write on — the veil makes it survivable, the design still
   prefers the dark two-thirds.
 - The grain is an inline `data:` SVG — no image file, nothing to cache-bust — and
-  it is **static**. There is no animated texture to opt out of.
+  it drifts one 180px tile diagonally in eight stepped jumps over 8s. The travel
+  is exactly one tile, so the loop is seamless, and because it is the same
+  texture moved, the contrast model above does not change.
 - `z-index: -1 / -2` with `isolation: isolate` keeps both pseudo-elements under
   the content and inside the element, so a hero never paints over its neighbours.
 - Dimming is available as a device: white at 55% alpha over its own local
   background is still 5.16:1 on the card face, against 12.23:1 for the full-white
   digits beside it. That is how the masked groups on `GradientAccountCard` are
   set — quieter than the number, never unreadable.
+
+### Glass — the plates laid on top of it
+
+A translucent material, in three weights, defined once in `index.css` as
+`@utility glass | glass-raised | frost` so it takes variants and cannot be
+assembled without its blur. Each is a fill, a `backdrop-filter: blur(22px)
+saturate(1.7)`, and — for the two light weights — a specular band fading out 42%
+down from the top edge. This is the settled direction; the flat-surface A/B
+switch is gone.
+
+| Weight | Where | Why that alpha |
+| --- | --- | --- |
+| `glass` (70% white) | `card`, `segmented`, the app header | Its backdrop is the canvas wash, which is light by construction. |
+| `glass-raised` (92%) | `cardRaised`, the `Sheet` panel, the toast | These overlap the hero or float over unknown content. At 70% the worst measured composite was `#d1d1d3` and muted body copy fell to 4.33:1. |
+| `frost` (14% white) | `railAction`, `buttonOnDarkOutline`, the theme toggle on the auth plate | A control on the hero has to stay translucent enough that the gradient reads through it. |
+| `glass-veil` (55% depth-veil) | The auth form plate at `lg` | 55% is the alpha the plate had before this material existed; the measured white-on-plate ratio drops below 3.4:1 with anything lighter. |
+
+The material only reads if there is something behind it, so the canvas carries an
+ambient field (`body::before`): three out-of-frame washes of the same cyan and
+indigo stops the hero uses, at 26% strongest. That is what makes a plate look
+like glass instead of like a washed-out card. The field blooms once on load
+(`wash-bloom`, 1400ms) and then holds still: every plate re-samples a 22px
+`backdrop-filter` per frame, so a backdrop that drifts forever would recompute
+the blur over the whole viewport forever.
+
+### Dark theme — one block of tokens, zero `dark:` variants
+
+`html.dark` is a single unlayered block that re-cuts every semantic token.
+Tailwind v4 emits the `@theme` values into the theme layer and every utility
+compiles to `var(--color-*)`, so an unlayered override outranks the theme layer
+and flips the whole app without one component knowing the theme exists. Three
+things deliberately do not flip: the brand/depth/ink ramps, `on-dark` and
+`on-dark-muted`, and `danger-on-dark` — the hero is a dark surface in both
+themes and the contrast model above is measured against it.
+
+In the dark cut a raised element is *lighter*, not whiter: `surface` (#1a2234)
+sits above the glass plate (#0e121f composited) so a field reads as a well,
+boundaries are washes of white rather than greys, and the `-strong` accent steps
+climb instead of descending. Fills that once doubled as text colours split into
+pairs (`action`/`on-action`, `danger`/`on-danger`) so a bright accent can still
+carry a legible label inside a filled control. The dark glass weights are
+near-black at high alpha — `glass` at 82% composites to #0e121f over the canvas
+and #1d3946 over the hero's brightest stop, which still leaves `text-subtle`
+at 4.65:1 — because a thin dark overlay lets the hero's cyan through the plate.
+
+The toggle (`components/ThemeToggle.tsx`, in the app header and on the auth
+plate) shows the theme it will switch *to*, persists in `localStorage` under
+`sinag-theme`, and falls back to `prefers-color-scheme` until a choice is made
+(`lib/theme.ts`). A swap adds `html.theme-transition` for 240ms, which
+cross-fades background, border and text colour; the class lives only for the
+transition so a first paint never animates in from the other palette, and the
+reduced-motion block still outranks it.
+
+Measured the same way as the light pass — every in-viewport text node scored
+against the worst composited pixel of its own box, 14 page states per theme at
+1440 and 390, including the confirmation sheet and the error toast — the worst
+light node is **4.74:1** (the review-queue eyebrow on the darkest wash
+composite, which is what set `text-subtle` to #4f5f72) and the worst dark node
+is **5.48:1**, with zero sub-AA nodes in either theme. While a modal is open
+only the topmost layer and any toast are scored: everything under a scrim is
+deliberately dimmed and inert, so it is not readable content.
+
+`backdrop-filter` is never load-bearing: with no support, or under
+`forced-colors: active`, the fills collapse to `Canvas`/`--color-surface` in both
+themes, the sheen and the blur are dropped, and the elevation stays.
 
 ---
 
@@ -246,13 +313,18 @@ Nothing in this system formats a number: `formatPesos` regroups a string.
 - **Tap targets** are ≥44px (`min-h-11`) on every button and input, at every
   breakpoint. `min-h-9` is allowed only for `size="sm"`, which is for text
   actions inside a card header, not for a primary control.
-- **Motion** is 150–300ms, `transform` and `opacity` only. `.press` gives the
-  press-down scale; `sheet-backdrop`, `sheet-panel` and `toast-panel` have
-  entrance keyframes; `skeleton-sweep` is the loading shimmer.
-- `prefers-reduced-motion: reduce` collapses all of it to 0.01ms and hides the
-  skeleton sweep. Nothing depends on animation to communicate state — the button
-  label changes to the `-ing` form, the Alert carries an icon, the toast says what
-  happened.
+- **Interaction motion** is 150–300ms, `transform` and `opacity` only. `.press`
+  gives the press-down scale; `sheet-backdrop`, `sheet-panel` and `toast-panel`
+  have entrance keyframes; `skeleton-sweep` is the loading shimmer.
+- **Entrances** are longer (700–1200ms) and play once: display words rise out of
+  a small blur (`.reveal-word`, staggered by `RevealText`), eyebrows settle from
+  wider tracking, and the wordmark gets a single light pass
+  (`.wordmark-sheen`). The drifting hero grain is the only looped decorative
+  texture.
+- `prefers-reduced-motion: reduce` drops the entrances and loops rather than
+  shortening them, and hides the skeleton sweep. Nothing depends on animation to
+  communicate state — the button label changes to the `-ing` form, the Alert
+  carries an icon, the toast says what happened.
 
 ---
 
@@ -272,10 +344,11 @@ is tested; the behaviours worth knowing are in its test file.
 | `SegmentedPanels` | One panel with several mutually exclusive views: the money forms on the account page | Three tall cards of equal height holding one short form each. It is the ARIA tabs pattern, so the segments are named by what they show |
 | `Sheet` | A modal layer. `center` for a decision, `bottom` for a choice | `<dialog>` — jsdom has no `showModal()`, so the behaviour would be untested. `ConfirmDialog` is the money-decision wrapper |
 | `Toast` | A one-line result over the page | Auto-dismissing an error: `duration` defaults to 0 for `tone="error"` because the message carries the fix |
+| `ThemeToggle` | The light/dark switch, in the app header (`plate`) and on the auth plate (`onDark`) | A second toggle per surface, or reading `html.dark` directly — `useTheme()` is the only reader |
 | `Alert` | A message that belongs to the page, not the viewport | `Toast` for something the user must act on |
 | `Skeleton` | Holding the shape of loading content | Showing it alone — pair it with a visible "Loading" message |
 | `EmptyState` / `EmptyLine` | A screen or a list slot with nothing in it | A vague "No data"; say what is missing and offer the control that fixes it |
-| `Icon` | Any glyph. Twelve stroked icons on a 24 grid | An emoji, or a second icon set |
+| `Icon` | Any glyph. Seventeen stroked icons on a 24 grid | An emoji, or a second icon set |
 | `Logo` / `LogoWordmark` | The Sinag mark — a sun rising over a horizon, five rounded rays; a path, so it recolours with the text | An image file; a separate raster logo for headers |
 
 ### Accessibility rules already baked in
@@ -365,6 +438,22 @@ this document came from a throwaway script doing that arithmetic; re-run it
 whenever a token or the veil floor changes, and re-check the two surfaces
 separately — `.hero-card` and the auth form column have different floors because
 they paint different layers over the same ramp.
+
+The glass pass was checked a second way, because a translucent plate makes the
+composite a function of what is behind it: hide every glyph with one
+`color: transparent !important` stylesheet — including `text-decoration-color`,
+since an explicit `decoration-*` token is not `currentColor` and would otherwise
+survive as fake backdrop — screenshot the viewport, then blend each text node's
+own colour (alpha included, so `text-on-dark/55` is scored honestly) against the
+worst real pixel inside its box. That is the only way to measure a blurred
+backdrop rather than model it. The blanking stylesheet is removed again before
+the next measurement, or every colour reads as transparent and the pass scores
+nothing.
+
+Both themes were also spot-checked where tokens cannot help: under
+`forced-colors: active` the wash and the blur disappear and the system palette
+carries the page, and with motion allowed the load bloom and the kinetic type
+settle to exactly the rest state the reduced-motion pass measures.
 
 Three things can only be checked in a browser, and all three have been, against
 screenshots at 1440px and 390px:

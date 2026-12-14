@@ -3,8 +3,11 @@ package com.tesda.ciicc.banking.backend;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tesda.ciicc.banking.backend.ai.CategorySuggestionClient;
 import com.tesda.ciicc.banking.backend.ai.CategorySuggestionUnavailableException;
+import com.tesda.ciicc.banking.backend.auth.CapturingOtpDelivery;
 import com.tesda.ciicc.banking.backend.model.TransactionCategory;
 import com.tesda.ciicc.banking.backend.model.TransactionType;
+import com.tesda.ciicc.banking.backend.support.AuthTestSupport;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -50,7 +53,17 @@ class CategoryIntegrationTest {
     @MockitoBean
     private CategorySuggestionClient suggestions;
 
+    @Autowired
+    private CapturingOtpDelivery mailbox;
+
     private final ObjectMapper json = new ObjectMapper();
+
+    private AuthTestSupport auth;
+
+    @BeforeEach
+    void setUpAuthSupport() {
+        auth = new AuthTestSupport(mockMvc, mailbox);
+    }
 
     @Test
     void aSuggestionIsNotStoredUntilTheOwnerAcceptsIt() throws Exception {
@@ -156,10 +169,7 @@ class CategoryIntegrationTest {
     // =====================================================================
 
     private void register(String username, String password) throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType("application/json")
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
-                .andExpect(status().isCreated());
+        auth.register(username, password);
     }
 
     private String openAccount(String token, String name, String initialDeposit) throws Exception {
@@ -184,12 +194,7 @@ class CategoryIntegrationTest {
     }
 
     private String accessToken(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
-                        .contentType("application/json")
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
-                .andExpect(status().isOk())
-                .andReturn();
-        return json.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return auth.accessToken(username, password);
     }
 
     private static String bearer(String token) {
