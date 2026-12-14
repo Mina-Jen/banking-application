@@ -7,7 +7,7 @@ import { EmptyState } from '../components/EmptyState'
 import { IconAlert, IconCheck, IconInbox, IconRefresh } from '../components/Icon'
 import { Skeleton } from '../components/Skeleton'
 import { Toast } from '../components/Toast'
-import { buttonClasses, card, cx, display, eyebrow, money } from '../components/ui'
+import { buttonClasses, card, cx, display, eyebrow, eyebrowOnDark, money } from '../components/ui'
 import { bankingApi, type AnomalyFlag, type AnomalyFlagPage, type AnomalyStatus } from '../api/banking'
 import { errorMessage } from '../api/errors'
 import { formatDateTime } from '../lib/dates'
@@ -41,7 +41,7 @@ function StatusBadge({ status }: { status: AnomalyStatus }) {
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1',
+        'inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-semibold ring-1',
         STATUS_STYLE[status],
       )}
     >
@@ -137,12 +137,10 @@ export function ReviewQueuePage() {
 
   return (
     <div className="space-y-6">
-      <section className="hero-gradient overflow-hidden rounded-2xl p-5 shadow-lg sm:p-8">
+      <section className="hero-gradient overflow-hidden rounded-card p-5 shadow-elevate-3 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-on-dark-muted">
-              Risk review
-            </p>
+            <p className={eyebrowOnDark}>Risk review</p>
             <h1 className={cx('mt-2 text-display-md text-on-dark sm:text-display-lg', display)}>
               Anomaly review
             </h1>
@@ -170,7 +168,7 @@ export function ReviewQueuePage() {
               aria-pressed={filter === option.value}
               onClick={() => setFilter(option.value)}
               className={cx(
-                'press inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold',
+                'press inline-flex min-h-9 items-center rounded-md px-3 text-xs font-semibold',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-dark',
                 filter === option.value
                   ? 'bg-on-dark text-ink-900'
@@ -200,7 +198,7 @@ export function ReviewQueuePage() {
           <div className="space-y-3" role="status">
             <span className="sr-only">Loading flags…</span>
             {[0, 1, 2].map((row) => (
-              <Skeleton key={row} className="h-32 rounded-xl" />
+              <Skeleton key={row} className="h-32 rounded-card" />
             ))}
           </div>
         ) : failure !== null ? (
@@ -229,7 +227,7 @@ export function ReviewQueuePage() {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-warning-strong ring-1 ring-warning/20">
+                      <span className="rounded-md bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-warning-strong ring-1 ring-warning/20">
                         {RULE_LABEL[flag.rule] ?? flag.rule}
                       </span>
                       <StatusBadge status={flag.status} />

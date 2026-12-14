@@ -44,14 +44,15 @@ React, MySQL, and Docker, and tested at every layer.
   account-number order, and an idempotency key on every deposit, withdrawal, and
   transfer.
 - **Security** — JWT access and refresh tokens with single-flight refresh and
-  replay, brute-force login protection, per-user API rate limits, BCrypt, an
-  audit trail, and a bootstrapped admin account.
+  replay, a mailed six-digit code on every sign-in, self-service password reset,
+  brute-force login protection, per-user API rate limits, BCrypt, an audit
+  trail, and a bootstrapped admin account. [Details](#sign-in-codes-and-password-reset)
 - **AI, optional** — transaction category suggestions and a read-only account
   assistant backed by Claude. Without an API key the app still runs; those
   endpoints answer 503.
-- **Tested at every layer** — 318 backend tests (H2 and Testcontainers MySQL),
-  325 frontend tests, Playwright end-to-end flows, and Checkstyle + ESLint gates
-  in CI.
+- **Tested at every layer** — 362 backend tests (H2 and Testcontainers MySQL),
+  359 frontend tests, and 12 Playwright flows that run in CI against the compose
+  images, plus Checkstyle + ESLint gates.
 
 ## Architecture
 
@@ -59,7 +60,7 @@ React, MySQL, and Docker, and tested at every layer.
 flowchart LR
   browser["Browser<br/>React 19 SPA<br/>Vite dev · nginx prod"]
   api["Spring Boot 3.5<br/>REST · security · rate limits"]
-  db[("MySQL 8.4<br/>Flyway V1–V7")]
+  db[("MySQL 8.4<br/>Flyway V1–V8")]
   claude["Anthropic Messages API"]
   ci["GitHub Actions<br/>test · lint · build"]
   ghcr["GHCR images"]
@@ -74,23 +75,32 @@ flowchart LR
 
 The frontend never talks to the database; nginx and the Vite dev server both
 proxy `/api` to the backend, so the browser stays on one origin and the JWT never
-crosses hosts. Flyway owns the schema, including the unique index that makes
-idempotency safe under concurrent retries.
+crosses hosts. The proxies also forward the real client address, and the
+backend trusts it only because the proxy is the sole route in — that is what
+keeps per-IP limits and audit rows honest. Flyway owns the schema, including the
+unique index that makes idempotency safe under concurrent retries.
 
 ## Run it locally
 
 ```bash
 cp .env.example .env
-# set MYSQL_ROOT_PASSWORD, BANKING_DB_PASSWORD and JWT_SECRET
-# (openssl rand -base64 48); set ADMIN_PASSWORD to seed the first admin
+# set MYSQL_ROOT_PASSWORD, BANKING_DB_PASSWORD, JWT_SECRET and OTP_HMAC_SECRET
+# (openssl rand -base64 48); set ADMIN_PASSWORD and ADMIN_EMAIL to seed the admin
 docker compose up --build
 ```
 
 | URL | Service |
 | --- | --- |
 | <http://localhost:3000> | the React app, served by nginx |
-| <http://localhost:18080/swagger-ui.html> | the OpenAPI browser |
-| <http://localhost:18080/actuator/health> | the backend health probe |
+| <http://localhost:3000/api/...> | the API, proxied by nginx (the backend has no host port) |
+| <http://localhost:8025> | Mailpit — every sign-in and reset code lands here |
+
+The backend is deliberately not published on a host port. nginx is its only
+route, which is what makes the `X-Forwarded-For` header trustworthy: per-IP
+limits and `audit_log.ip_address` see the real client instead of the proxy.
+Check the backend's own probe with
+`docker compose exec backend curl -fsS localhost:8080/actuator/health`, and run
+the backend directly on the host (below) when you want Swagger UI.
 
 The backend and frontend can also run separately for development; see
 [Backend configuration and run](#configuration-and-run) and
@@ -151,6 +161,7 @@ Schema, API, configuration, tests, and operations. Jump to
 banking-application/
 ├── pom.xml                      Console app build (Phase 0)
 ├── docker-compose.yml           MySQL + backend + frontend in one command
+├── docker-compose.e2e.yml       Browser-test overlay (e2e profile, test ports)
 ├── .env.example                 Template for secrets; copy to .env (git-ignored)
 ├── .github/workflows/ci.yml     Test, lint, image build, GHCR publish
 ├── backend/                     Spring Boot 3 API
@@ -160,7 +171,7 @@ banking-application/
 │       ├── main/java/com/tesda/ciicc/banking/backend/
 │       │   ├── ai/ auth/ model/ repository/ service/ exception/ web/
 │       │   └── BankingBackendApplication.java
-│       ├── main/resources/db/migration/   Flyway V1–V7
+│       ├── main/resources/db/migration/   Flyway V1–V8
 │       └── test/                          Unit, MockMvc, integration, MySQL,
 │                                          migration and golden-eval tests
 ├── frontend/                    React + TypeScript SPA
@@ -204,9 +215,11 @@ Flyway owns the schema and runs at startup from
 - `V5__transaction_category` — nullable `transactions.category`.
 - `V6__anomaly_flags` — review queue, one flag per transaction and rule.
 - `V7__transaction_description` — optional customer note on a movement.
+- `V8__email_otp_password_reset` — user email, emailed-code challenges and
+  refresh tokens.
 
 A database created by the Phase 0 console app is baselined at `V1` instead of
-re-running `CREATE TABLE`. New changes go in `V8__...sql`; `database/banking_db.sql`
+re-running `CREATE TABLE`. New changes go in `V9__...sql`; `database/banking_db.sql`
 is frozen.
 
 ### REST API
@@ -217,9 +230,14 @@ with two decimals (`"amount": "2000.00"`), never a JSON number. Swagger UI at
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/api/auth/register` | Create a CUSTOMER login; `201`. Public |
-| POST | `/api/auth/login` | Exchange username + password for a token pair. Public |
-| POST | `/api/auth/refresh` | Exchange a refresh token for a new pair. Public |
+| POST | `/api/auth/register` | Create a CUSTOMER login with an email; `202` starts email verification. Public |
+| POST | `/api/auth/login` | Check username + password; `200` returns a challenge, never tokens. Public |
+| POST | `/api/auth/otp/verify` | Exchange the challenge and code for a token pair. Public |
+| POST | `/api/auth/otp/resend` | Mail a replacement code; the previous one stops working. Public |
+| POST | `/api/auth/password/forgot` | Request a reset code; always `202`. Public |
+| POST | `/api/auth/password/reset` | Set a new password with the reset code; `204`. Public |
+| POST | `/api/auth/refresh` | Exchange a refresh token for a new rotated pair. Public |
+| POST | `/api/auth/logout` | Revoke a refresh token; `204`. Public |
 | POST | `/api/accounts` | Open an account; the **bank** assigns the number. `201` with `Location` |
 | POST | `/api/accounts/with-number` | `ADMIN` only: open an account with an operator-chosen number |
 | GET | `/api/accounts?page=0&size=20` | Caller's own accounts for a CUSTOMER, every account for an ADMIN |
@@ -235,7 +253,7 @@ with two decimals (`"amount": "2000.00"`), never a JSON number. Swagger UI at
 | GET | `/api/reconciliation` | `ADMIN` only: stored balances vs. ledger sums |
 | POST | `/api/assistant/chat` | Ask Claude about the caller's own accounts |
 
-Everything except the three `/api/auth/*` endpoints, the API docs, and Actuator
+Everything except the `/api/auth/*` endpoints, the API docs, and Actuator
 requires `Authorization: Bearer <access token>`. A customer may only read and
 move money on accounts they own; an `ADMIN` may read any account but never move
 money. Ownership is enforced in `BankingService`, so it applies to every caller,
@@ -266,7 +284,8 @@ trimming, and blank is stored as absent.
 Every handled error uses one body shape:
 `{"status": 422, "error": "Unprocessable Entity", "message": "..."}`.
 
-- `400` — malformed request (missing header, unreadable JSON, non-numeric page or id).
+- `400` — malformed request (missing header, unreadable JSON, non-numeric page or id),
+  or a wrong, expired, used, or unknown one-time code (`Invalid or expired code.`).
 - `401` — missing, expired, or invalid token, or a rejected login. An unknown
   username, a wrong password, and an over-long username all return the same body.
 - `403` — valid token, wrong role: admin-only routes, a disabled account, or a
@@ -275,14 +294,17 @@ Every handled error uses one body shape:
 - `404` — an account that does not exist **or belongs to someone else** (the body
   is identical; only an `ADMIN` sees the number), an unknown transaction id, or an
   unknown flag id.
-- `409` — idempotency-key conflict, a duplicate number on `/with-number`, or a
-  second review of an already-closed flag.
+- `409` — idempotency-key conflict, a duplicate number on `/with-number`, a
+  second review of an already-closed flag, a registration whose username **or**
+  email is taken, or an account with no email that tried to sign in (after the
+  correct password).
 - `422` — a rejected business rule: invalid amount, insufficient funds,
   same-account transfer, bad page/size/status, `OPEN` as a review target, or an
   empty/over-long assistant message.
 - `429` — too many failed logins or over the per-user API budget, with `Retry-After`.
-- `503` — no account number could be assigned after five attempts, or the AI is
-  unavailable (no key, upstream failure, or a reply outside the allowed vocabulary).
+- `503` — no account number could be assigned after five attempts, the mail
+  server refused a sign-in code, or the AI is unavailable (no key, upstream
+  failure, or a reply outside the allowed vocabulary).
 - `500` — anything unexpected. The cause is logged server-side and never sent;
   Spring's own `405`/`415` keep their status.
 
@@ -313,6 +335,69 @@ error body:
 Counters reset on restart, which is enough for one instance; the clock is an
 injected bean so tests move the window instead of sleeping.
 
+The emailed-code endpoints have their own limits, counted whether or not the
+answer says anything: 3 reset requests per address per hour and 20 per IP per
+hour, 10 verifications per IP per minute, 3 resends per challenge after a
+30-second cooldown. Attempts on a challenge are capped at 5 (3 for an admin)
+and are never reset by a resend. All of them answer `429` with `Retry-After`.
+
+### Sign-in codes and password reset
+
+Every sign-in is two steps, for customers and admins alike:
+
+1. `POST /api/auth/login` with the password. A correct pair answers
+   `{status: "OTP_REQUIRED", challengeId, maskedEmail, expiresAt,
+   resendAvailableAt}` — never tokens. A wrong pair answers one generic `401`.
+2. `POST /api/auth/otp/verify` with the challenge and the six-digit code mailed
+   to the account's address. Only this answer carries the token pair.
+
+`POST /api/auth/register` creates the account unverified and returns the same
+`202` challenge shape; verifying that code marks the address confirmed and
+signs the customer in. Registration answers one generic `409` for a taken
+username **or** email, so it cannot be used to discover addresses.
+
+The UI is shared: after the password step, `OtpStep` shows the masked address,
+six single-digit boxes (paste the whole code, Backspace walks back,
+`autocomplete="one-time-code"`), a live resend countdown, "use a different
+account", and explicit expired, locked, and rate-limited states.
+
+Password reset:
+
+1. `POST /api/auth/password/forgot {email}` always answers `202` with an empty
+   body. A code is mailed only when the address has an account.
+2. `POST /api/auth/password/reset {email, code, newPassword}` returns `204`.
+   The password policy is checked before the code, so a rejected password
+   consumes no attempt; every bad code answers the same `400`.
+
+A successful reset revokes **every** refresh token for the user, mails a
+"password changed" notification, and writes an audit entry. Access tokens
+already issued stay valid until they expire (at most 15 minutes), because the
+API is stateless; see
+[ADR 005](docs/adr/005-otp-and-password-reset.md) for that and the other
+decisions.
+
+Codes are never stored or logged in plain text: the database keeps
+`HMAC-SHA256(OTP_HMAC_SECRET, row id + ':' + purpose + ':' + code)`, and the
+challenge id the client holds is stored only as SHA-256. Without
+`OTP_HMAC_SECRET` the application refuses to start.
+
+In development, Mailpit catches the mail: `docker compose up` starts it, or run
+`docker run --rm -p 1025:1025 -p 8025:8025 axllent/mailpit` beside a backend
+started with `MAIL_HOST=localhost`. Read messages at
+<http://localhost:8025>. Under the `e2e` profile, mail is captured in memory
+and Playwright reads it from `/__e2e/mailbox/{email}/latest`; that endpoint and
+profile can never run together with `prod`.
+
+**Accounts created before V8 have no email** and therefore cannot receive a
+code. After a correct password the API answers `409 Email not set for this
+account. Ask an administrator to add one.`, so the check is not an enumeration
+oracle. Backfill one operator account locally with:
+
+```sql
+UPDATE users SET email = 'juan@example.com', email_verified_at = NOW()
+WHERE username = 'juan';
+```
+
 ### Pagination
 
 List endpoints take `page` (zero-based) and `size` (1–100, default 20) and
@@ -328,11 +413,15 @@ description), then accepts it (`PUT .../category`, which stores it and writes a
 `GROCERIES`, `DINING`, `TRANSPORT`, `UTILITIES`, `RENT`, `SHOPPING`, `HEALTH`,
 `ENTERTAINMENT`, `EDUCATION`, `SALARY`, `TRANSFER`, `FEES`, `OTHER`.
 
-Suggestions use the Anthropic Messages API via `ANTHROPIC_API_KEY` (never a
-file); only the transaction type, amount, and optional description are sent —
+Suggestions call a model over `app.ai.provider`: `anthropic` (the Messages API,
+needs `ANTHROPIC_API_KEY`) or `openai` (any server speaking the OpenAI
+chat-completions format — free and local with
+[Ollama](https://ollama.com): `ollama pull qwen2.5:3b`, then
+`AI_PROVIDER=openai AI_BASE_URL=http://localhost:11434 AI_MODEL=qwen2.5:3b`, no
+key). Only the transaction type, amount, and optional description are sent —
 account numbers, references, balances, and customer data stay in the bank. The
-reply is untrusted and must match the vocabulary, else `503`. Without a key the
-backend still starts and only these calls fail. Tests mock the client.
+reply is untrusted and must match the vocabulary, else `503`. Without a working
+model the backend still starts and only these calls fail. Tests mock the client.
 
 ### Anomaly flags
 
@@ -398,16 +487,25 @@ MySQL server set `BANKING_DB_URL` to a `jdbc:mysql://...` URL.
 | `BANKING_DB_URL` | JDBC URL (default `jdbc:mariadb://localhost:3306/banking_db?createDatabaseIfNotExist=true`) |
 | `BANKING_DB_USER` / `BANKING_DB_PASSWORD` | Database credentials (default `root` / empty) |
 | `JWT_SECRET` | **Required.** Signing key, at least 32 characters (`openssl rand -base64 48`) |
-| `ADMIN_PASSWORD` | **Required.** Password for the bootstrapped admin (`ADMIN_USERNAME`, default `admin`) |
-| `ANTHROPIC_API_KEY` | Optional. Enables categories and the assistant; without it those calls answer `503` |
-| `CLAUDE_MODEL` | Optional model override (default `claude-haiku-4-5`) |
-| `CLAUDE_BASE_URL` | Optional API base URL (default `https://api.anthropic.com`) |
+| `OTP_HMAC_SECRET` | **Required.** Key for stored one-time-code hashes, at least 32 characters; changing it invalidates every pending code |
+| `ADMIN_PASSWORD` | Password for the bootstrapped admin (`ADMIN_USERNAME`, default `admin`); no admin is created when empty |
+| `ADMIN_EMAIL` | **Required when `ADMIN_PASSWORD` is set.** The admin's inbox for sign-in codes; marked verified from the environment |
+| `MAIL_HOST` / `MAIL_PORT` | SMTP server (default `localhost` / `1025`, i.e. Mailpit); the compose stack uses the `mail` service |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_SMTP_AUTH` / `MAIL_SMTP_STARTTLS` | Optional SMTP credentials and TLS switches |
+| `MAIL_FROM` | Sender address (default `no-reply@sinag.local`) |
+| `APP_AUTH_OTP_*` | Optional code length, TTLs, attempt caps, and resend limits — see [ADR 005](docs/adr/005-otp-and-password-reset.md) |
+| `AI_PROVIDER` | `anthropic` (default) or `openai` — the OpenAI chat-completions format, so Ollama, Google, or any compatible server |
+| `AI_API_KEY` / `ANTHROPIC_API_KEY` | Optional. Enables categories and the assistant; without a working model those calls answer `503`. Not needed for a local Ollama |
+| `AI_MODEL` / `CLAUDE_MODEL` | Optional model name. Default per provider: `claude-haiku-4-5`, or `qwen2.5:3b` for `openai` |
+| `AI_BASE_URL` / `CLAUDE_BASE_URL` | Optional server root. Default per provider: `https://api.anthropic.com`, or `http://localhost:11434` for `openai` |
 | `ASSISTANT_MAX_TOKENS` | Optional cap per answer (default `1024`) |
 
 ```bash
 cd backend
 export JWT_SECRET="$(openssl rand -base64 48)"
+export OTP_HMAC_SECRET="$(openssl rand -base64 48)"
 export ADMIN_PASSWORD='choose-a-strong-password'
+export ADMIN_EMAIL='admin@example.com'
 ./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
 ```
 
@@ -432,6 +530,15 @@ cd backend && ./mvnw test
 - **Glue** — `ApiRateLimiterTest` (fake clock: 60 pass, 61st refused, per-user
   budgets), `AuditServiceTest` (over-long usernames are clipped, not fatal),
   `IdempotencyServiceTest` (claim/replay/conflict).
+- **Sign-in codes** — `OtpServiceTest` (HMAC binding, constant-time compare,
+  TTL on a fake clock, attempt cap, resend), limiter tests, and masking.
+  `AuthOtpIntegrationTest` on Testcontainers MySQL proves the full flow:
+  wrong code × cap then the right code still fails, attempts survive a failed
+  request, parallel verifications produce exactly one session, a resend retires
+  the old code, identical forgot-password bodies for known and unknown
+  addresses, a reset revokes refresh tokens and the old password stops working,
+  refresh rotation with reuse detection, admin caps, wrong-purpose challenges,
+  and expiry.
 - **Features** — category tests, `AnomalyServiceTest` (rule boundaries, outbound
   only, rule failures never reach the movement), `ReconciliationServiceTest`
   (credit/debit lists, signed difference, read-only), and the assistant suite
@@ -508,9 +615,16 @@ mapped type for fields that are always present.
   parallel calls share it, and the replay reuses the same key and body.
 - **The route guard is UX, not security.** `RequireAuth`/`RequireAdmin` only keep a
   browser off a page it could not load; every real check is the backend's.
+- **One code screen for every flow.** Login, email verification after
+  registration, and password reset share `OtpStep`, so the six boxes, the
+  resend countdown, and the expired/locked states cannot drift apart. The code
+  is never put in the URL or storage: only the challenge id crosses the wire,
+  and a new sign-in mails a new code.
 - **Tokens live in `localStorage`** — the documented trade-off against an
   `httpOnly` cookie, which would need CSRF protection this stateless API does not
   have. Sessions sync across tabs through the `storage` event.
+  Only `POST /api/auth/otp/verify` stores them; a password alone yields a
+  challenge, and sign-out revokes the refresh token.
 
 ### Tests
 
@@ -540,23 +654,50 @@ npx playwright install chromium   # once
 npm run e2e
 ```
 
-Five browser tests run against a real backend and database:
+Seven browser tests run against a real backend and database, with email
+captured in memory:
 
-- `register-and-deposit` — register, open an account (number assigned by the
-  bank), deposit ₱1,250.75 through the dialog.
+- `register-and-deposit` — register, confirm the emailed code, open an account
+  (number assigned by the bank), deposit ₱1,250.75 through the dialog.
+- `otp-sign-in` — a customer signs in with the mailed code; a wrong code is
+  refused and the right one still works; a resend waits out the cooldown and
+  retires the old code; the code screen can go back to the password form.
+- `password-reset` — forgot → code → new password → sign in with it; a wrong
+  reset code leaves the old password working.
+- `admin-sign-in` — the bootstrapped admin signs in with a code and lands on
+  the operations overview.
 - `transfer-between-users` — two browser contexts, one transfer, both dashboards
   re-read their own balance.
 - `unauthorized` — signed-out deep link redirects; a foreign account answers the
   same `Account not found.` as a number nobody opened.
-- `bad-login` — a 60-character username still returns `401` with the standard
-  body (the audit-overflow regression).
-- `rate-limit` — 60 calls pass, the 61st is `429` with `Retry-After`, and a second
-  customer is unaffected.
+- `bad-login` and `rate-limit` — the audit-overflow regression and the 61st
+  request being `429` with `Retry-After`; both go through the full two-step
+  sign-in over HTTP.
 
 `playwright.config.ts` starts its own backend on **18081** against the separate
 `banking_e2e` schema and a Vite server on **5273**, so it never touches
-`banking_db` or the 18080 server. Tests run sequentially and register fresh
-users. Playwright is not in CI yet; it needs a database service container.
+`banking_db` or the 18080 dev server. The backend runs with the `e2e` profile,
+which captures mail instead of sending it and exposes
+`/__e2e/mailbox/{email}/latest` so the helpers can read codes; that profile
+cannot be combined with `prod`. Tests run sequentially and register fresh
+users. Set `E2E_BACKEND_PORT` to step aside when something already owns 18081.
+
+Set `E2E_BASE_URL` to run the same specs against a stack that is already up. The
+CI job does exactly that against the compose images:
+
+```bash
+docker compose -p sinag-e2e \
+  -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait
+cd frontend
+E2E_BASE_URL=http://localhost:3000 E2E_BACKEND_URL=http://localhost:18081 \
+  npx playwright test
+docker compose -p sinag-e2e \
+  -f docker-compose.yml -f docker-compose.e2e.yml down -v
+```
+
+The overlay switches on the `e2e` profile, gives the run its own MySQL volume,
+and publishes the backend only so the mailbox helper can reach it. It is a test
+file, not a deployment mode: that profile hands out live sign-in codes.
 
 ## Docker, CI and deploy
 
@@ -569,15 +710,14 @@ docker compose up --build
 ```
 
 `.env` is git-ignored; only `.env.example` is committed. Compose refuses to
-start without its three secrets (`${VAR:?message}`), and the backend refuses a
-`JWT_SECRET` shorter than 32 characters.
+start without its four secrets (`${VAR:?message}`), and the backend refuses a
+`JWT_SECRET` or `OTP_HMAC_SECRET` shorter than 32 characters.
 
 | URL | What answers there |
 | --- | --- |
 | <http://localhost:3000> | the React app, served by nginx |
-| <http://localhost:18080/api/...> | the Spring Boot API |
-| <http://localhost:18080/swagger-ui.html> | the OpenAPI browser |
-| <http://localhost:18080/actuator/health> | the health probe |
+| <http://localhost:3000/api/...> | the Spring Boot API, proxied by nginx |
+| <http://localhost:8025> | Mailpit inbox for sign-in and reset codes |
 | `localhost:33060` | MySQL, for a database client |
 
 `docker compose logs -f backend`, `docker compose ps`, `docker compose down`
@@ -585,9 +725,22 @@ start without its three secrets (`${VAR:?message}`), and the backend refuses a
 
 `db` is `mysql:8.4` with a named volume and a `mysqladmin ping` healthcheck; the
 backend starts only once it is healthy, so Flyway never races an empty data
-directory. Container port 8080 is published as 18080, and 33060 avoids XAMPP's
-3306. The JDBC URL carries `useSSL=false&allowPublicKeyRetrieval=true`, without
-which MySQL 8's `caching_sha2_password` fails at startup.
+directory. Container port 8080 is deliberately **not** published: nginx is the
+only route to the backend, and that is what makes its forwarded headers
+trustworthy. nginx overwrites `X-Forwarded-For` with the real client address —
+a value supplied by the client is discarded — and the backend runs with
+`server.forward-headers-strategy: native`, so Tomcat accepts it from the
+private-network proxy. Per-IP limits and audit rows therefore use the client,
+not the proxy. 33060 avoids XAMPP's 3306, and the JDBC URL carries
+`useSSL=false&allowPublicKeyRetrieval=true`, without which MySQL 8's
+`caching_sha2_password` fails at startup.
+
+For the health probe and OpenAPI JSON, run the request inside the container:
+
+```bash
+docker compose exec backend curl -fsS localhost:8080/actuator/health
+docker compose exec backend curl -fsS localhost:8080/v3/api-docs > openapi.json
+```
 
 `frontend/nginx.conf` proxies `/api/` to `http://backend:8080`, so the browser
 never crosses origins and the JWT never leaves the host. It serves `index.html`
@@ -615,18 +768,22 @@ code, accidental globals, and `any`. Formatting is deliberately out of scope.
 ### GitHub Actions
 
 `.github/workflows/ci.yml` runs on every push to `main`, every pull request, and
-on demand. The image job is gated behind the other three:
+on demand. The image job is gated behind the other four:
 
 | Job | What it proves |
 | --- | --- |
 | `backend` | `./mvnw -B test` — the full suite, including Testcontainers MySQL and the assistant golden eval |
 | `frontend` | `npm ci`, `npm run build`, `npm test` |
 | `lint` | Checkstyle and ESLint |
+| `e2e` | boots both images with compose, checks `/actuator/health`, and runs the 12 Playwright flows against the stack |
 | `docker` | both images build; on `main` they are pushed to GHCR |
 
 The GitHub runner has a Docker daemon, so the MySQL tests that skip on a laptop
-execute there. Playwright is **not** in CI because it needs a database service
-container.
+execute there. The `e2e` job is the deployability gate: it builds the same
+images the `docker` job publishes, waits for their healthchecks, and drives a
+real browser through registration, sign-in codes, deposits, transfers, and rate
+limits. A broken migration, nginx route, or environment variable fails there
+even when every unit test is green.
 
 ### Publish (GHCR)
 

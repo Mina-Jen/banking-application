@@ -92,7 +92,7 @@ describe('Button', () => {
 
     const button = screen.getByRole('button', { name: 'Refresh' })
     expect(button.classList.contains('min-h-9')).toBe(true)
-    expect(button.classList.contains('text-xs')).toBe(true)
+    expect(button.classList.contains('text-sm')).toBe(true)
   })
 
   it('passes an extra class through without replacing the variant', () => {

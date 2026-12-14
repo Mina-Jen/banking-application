@@ -42,6 +42,16 @@ public class User {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    /** Lowercase, trimmed. NULL for rows created before email sign-in existed. */
+    @Column(unique = true, length = 254)
+    private String email;
+
+    @Column(name = "email_verified_at")
+    private Timestamp emailVerifiedAt;
+
+    @Column(name = "password_changed_at")
+    private Timestamp passwordChangedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Timestamp createdAt;
@@ -51,9 +61,14 @@ public class User {
     }
 
     public User(String username, String passwordHash, Role role) {
+        this(username, passwordHash, role, null);
+    }
+
+    public User(String username, String passwordHash, Role role, String email) {
         this.username = username;
         this.passwordHash = passwordHash;
         this.role = role;
+        this.email = email;
     }
 
     public int getId() { return id; }
@@ -67,6 +82,27 @@ public class User {
     public boolean isEnabled() { return enabled; }
 
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+
+    public String getEmail() { return email; }
+
+    public void setEmail(String email) { this.email = email; }
+
+    public Timestamp getEmailVerifiedAt() { return emailVerifiedAt; }
+
+    public void markEmailVerified(Timestamp verifiedAt) {
+        this.emailVerifiedAt = verifiedAt;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
+    }
+
+    public Timestamp getPasswordChangedAt() { return passwordChangedAt; }
+
+    public void changePassword(String newPasswordHash, Timestamp changedAt) {
+        this.passwordHash = newPasswordHash;
+        this.passwordChangedAt = changedAt;
+    }
 
     public Timestamp getCreatedAt() { return createdAt; }
 }

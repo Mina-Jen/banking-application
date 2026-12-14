@@ -26,9 +26,9 @@ import java.time.Clock;
 /**
  * Stateless security: every request carries its own Bearer token; nothing is
  * stored server-side between requests (no HTTP session, therefore no CSRF
- * token either). The public surface is only the three auth endpoints, the API
- * docs, and the actuator health probes — everything else needs a valid access
- * token.
+ * token either). The public surface is only the auth endpoints, the API docs,
+ * the actuator health probes, and the e2e mailbox (which does not exist outside
+ * the e2e profile) — everything else needs a valid access token.
  *
  * <p>Note what this class does NOT decide: which ACCOUNTS a caller may touch.
  * That ownership rule lives in {@code BankingService}, so it applies to every
@@ -54,7 +54,11 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                     .requestMatchers(HttpMethod.POST,
-                            "/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
+                            "/api/auth/register", "/api/auth/login", "/api/auth/refresh",
+                            "/api/auth/logout", "/api/auth/otp/verify", "/api/auth/otp/resend",
+                            "/api/auth/password/forgot", "/api/auth/password/reset").permitAll()
+                    // Exists only under the e2e profile; the controller is not a bean anywhere else.
+                    .requestMatchers(HttpMethod.GET, "/__e2e/mailbox/**").permitAll()
                     .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                     .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                     .anyRequest().authenticated())

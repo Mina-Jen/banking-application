@@ -75,7 +75,7 @@ export function SegmentedPanels({ segments, label }: { segments: Segment[]; labe
               tabIndex={selected ? 0 : -1}
               onClick={() => setActive(segment.id)}
               className={cx(
-                'press min-h-11 rounded-full px-4 text-sm font-semibold',
+                'press min-h-11 rounded-md px-4 text-sm font-semibold',
                 focusRing,
                 selected ? segmentActive : segmentIdle,
               )}

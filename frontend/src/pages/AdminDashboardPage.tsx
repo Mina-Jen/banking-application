@@ -63,7 +63,7 @@ function LedgerStatus({ report }: { report: ReconciliationReport | null }) {
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1',
+        'inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold ring-1',
         balanced
           ? 'bg-success-soft text-success-strong ring-success/20'
           : 'bg-danger-soft text-danger-strong ring-danger/20',
@@ -210,7 +210,7 @@ export function AdminDashboardPage() {
 
   return (
     <div className="space-y-8">
-      <section className="hero-gradient overflow-hidden rounded-2xl p-5 shadow-lg sm:p-8">
+      <section className="hero-gradient overflow-hidden rounded-card p-5 shadow-elevate-3 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div>
             <p className={eyebrowOnDark}>Bank operations</p>
@@ -229,8 +229,10 @@ export function AdminDashboardPage() {
             </Button>
             <Link to="/review" className={buttonClasses('onDark', 'sm')}>
               Review queue
+              {/* A wash of the pill's own ink, not of the page's: the chip sits
+                  on the white pill, which stays white in both themes. */}
               {openFlags !== null && openFlags > 0 ? (
-                <span className="rounded-full bg-ink-900/10 px-2 py-0.5 text-xs tabular-nums">
+                <span className="rounded-md bg-ink-900/10 px-2 py-0.5 text-xs tabular-nums">
                   {openFlags}
                 </span>
               ) : null}

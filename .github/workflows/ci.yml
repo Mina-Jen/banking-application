@@ -1,9 +1,9 @@
 name: CI
 
-# Four gates for every change: the backend builds and its tests run against a
+# Five gates for every change: the backend builds and its tests run against a
 # real MySQL through Testcontainers, the frontend builds and its tests run, both
-# codebases pass their linters, and both container images build (and publish to
-# GHCR on main).
+# codebases pass their linters, a compose stack boots and the Playwright suite
+# drives it, and both container images build (and publish to GHCR on main).
 
 on:
   push:
@@ -138,10 +138,80 @@ jobs:
         working-directory: frontend
         run: npm run lint -- --max-warnings=1
 
+  e2e:
+    name: E2E - compose stack and Playwright
+    # The deployability gate. Unit tests can stay green while the image, the
+    # proxy, the migrations, or the environment wiring is broken. This boots
+    # the real compose stack, checks the backend's health endpoint, and drives
+    # the browser suite in frontend/e2e against it.
+    needs: [backend, frontend, lint]
+    runs-on: ubuntu-latest
+
+    env:
+      # Compose refuses to start without these four.
+      MYSQL_ROOT_PASSWORD: ci-root-password
+      BANKING_DB_PASSWORD: ci-app-password
+      JWT_SECRET: ci-only-jwt-secret-that-is-long-enough-for-hs256-0123456789
+      OTP_HMAC_SECRET: ci-only-otp-hmac-secret-at-least-32-characters
+      # A distinct project name gives this run its own database volume.
+      COMPOSE_PROJECT_NAME: sinag-e2e
+      E2E_BACKEND_HOST_PORT: "18081"
+      E2E_BASE_URL: http://localhost:3000
+      E2E_BACKEND_URL: http://localhost:18081
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      # --wait blocks until the db, backend, and frontend healthchecks pass.
+      - name: Boot the compose stack
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait
+
+      # Checked from inside the container because the backend is not published
+      # on a host port: nginx is its only route, and that is the point.
+      - name: Check the backend health endpoint
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.e2e.yml \
+            exec -T backend curl -fsS http://localhost:8080/actuator/health
+
+      - name: Run the browser suite against the images
+        working-directory: frontend
+        run: npx playwright test
+
+      - name: Upload Playwright evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/test-results
+          if-no-files-found: ignore
+
+      - name: Dump container logs
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml logs --no-color --tail=200
+
+      - name: Tear down
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
+
   docker:
     name: Docker build - publish to GHCR on main
-    # Only after the code is green: an image of a broken build is worthless.
-    needs: [backend, frontend, lint]
+    # Only after the code is green and the browser suite has driven the stack:
+    # an image of a broken build is worthless.
+    needs: [backend, frontend, lint, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: read

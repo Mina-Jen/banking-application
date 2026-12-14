@@ -3,7 +3,12 @@ name: banking
 # Whole stack: MySQL + Spring Boot backend + nginx-served React frontend.
 #   cp .env.example .env   then fill in the three required secrets
 #   docker compose up --build
-# Frontend on http://localhost:3000, API on http://localhost:18080.
+# Frontend on http://localhost:3000; the API is reached through it at /api.
+#
+# The backend is deliberately NOT published on a host port. nginx is the only
+# way in, which is what makes its X-Forwarded-For header trustworthy: the
+# backend can use it for real per-IP limits and correct audit rows without
+# exposing an unproxied path an attacker could spoof.
 #
 # BuildKit is required (the Dockerfiles use cache mounts). It is the default on
 # Docker 23+ and in GitHub Actions; on older Docker prefix commands with
@@ -36,6 +41,14 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Development inbox: every sign-in and password-reset code lands here, never
+  # in a real inbox. http://localhost:8025 lists the messages.
+  mail:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_HOST_PORT:-8025}:8025"
+    restart: unless-stopped
+
   backend:
     build:
       context: ./backend
@@ -61,15 +74,28 @@ services:
       # No default on purpose: the app refuses to start without a signing key,
       # and it must never be baked into an image.
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (openssl rand -base64 48)}
+      # The stored one-time-code hashes are keyed with this, so it is required
+      # for the same reason JWT_SECRET is.
+      OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:?Set OTP_HMAC_SECRET in .env (openssl rand -base64 48)}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # Every sign-in code is mailed, so an admin created here needs an inbox.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      # Mailpit catches every message in development; any SMTP server works.
+      MAIL_HOST: ${MAIL_HOST:-mail}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@sinag.local}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      # Default repeated here on purpose: an empty CLAUDE_MODEL in .env would
-      # otherwise reach Spring as an empty string and override the working
-      # default in application.yml.
-      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-haiku-4-5}
-    ports:
-      - "${BACKEND_HOST_PORT:-18080}:8080"
+      AI_PROVIDER: ${AI_PROVIDER:-anthropic}
+      AI_API_KEY: ${AI_API_KEY:-}
+      # Deliberately left empty rather than given a compose default: Spring sees
+      # an unset value and each provider client fills in the model and server it
+      # knows about, so choosing openai never sends a Claude model name.
+      # For a model on this Mac, use http://host.docker.internal:11434 — the
+      # container is not the host, so "localhost" here would be itself.
+      AI_MODEL: ${AI_MODEL:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-}
     restart: unless-stopped
 
   frontend:

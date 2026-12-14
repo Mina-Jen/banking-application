@@ -1,7 +1,9 @@
 package com.tesda.ciicc.banking.backend;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tesda.ciicc.banking.backend.auth.CapturingOtpDelivery;
 import com.tesda.ciicc.banking.backend.repository.AnomalyFlagRepository;
+import com.tesda.ciicc.banking.backend.support.AuthTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,11 +44,17 @@ class AnomalyIntegrationTest {
     @Autowired
     private AnomalyFlagRepository anomalyFlags;
 
+    @Autowired
+    private CapturingOtpDelivery mailbox;
+
     private final ObjectMapper json = new ObjectMapper();
+
+    private AuthTestSupport auth;
 
     /** Flags are global; each test starts from an empty review queue. */
     @BeforeEach
     void clearFlags() {
+        auth = new AuthTestSupport(mockMvc, mailbox);
         anomalyFlags.deleteAll();
     }
 
@@ -132,10 +140,7 @@ class AnomalyIntegrationTest {
     // =====================================================================
 
     private void register(String username, String password) throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType("application/json")
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
-                .andExpect(status().isCreated());
+        auth.register(username, password);
     }
 
     private String openAccount(String token, String name, String initialDeposit) throws Exception {
@@ -162,12 +167,7 @@ class AnomalyIntegrationTest {
     }
 
     private String accessToken(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
-                        .contentType("application/json")
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
-                .andExpect(status().isOk())
-                .andReturn();
-        return json.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return auth.accessToken(username, password);
     }
 
     private String adminToken() throws Exception {

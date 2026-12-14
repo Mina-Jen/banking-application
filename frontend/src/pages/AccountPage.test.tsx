@@ -133,7 +133,7 @@ describe('AccountPage states', () => {
     expect(screen.getByRole('heading', { name: 'Transaction history' }).closest('section')).toHaveClass(
       '-mt-12',
       'rounded-card',
-      'bg-surface',
+      'glass-raised',
     )
   })
 

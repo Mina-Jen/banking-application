@@ -2,9 +2,14 @@ package com.tesda.ciicc.banking.backend.web;
 
 import com.tesda.ciicc.banking.backend.ai.AssistantUnavailableException;
 import com.tesda.ciicc.banking.backend.ai.CategorySuggestionUnavailableException;
+import com.tesda.ciicc.banking.backend.auth.EmailNotSetException;
 import com.tesda.ciicc.banking.backend.auth.InvalidCredentialsException;
+import com.tesda.ciicc.banking.backend.auth.InvalidOtpException;
 import com.tesda.ciicc.banking.backend.auth.InvalidRefreshTokenException;
+import com.tesda.ciicc.banking.backend.auth.MailDeliveryException;
+import com.tesda.ciicc.banking.backend.auth.OtpLockedException;
 import com.tesda.ciicc.banking.backend.auth.RateLimitExceededException;
+import com.tesda.ciicc.banking.backend.auth.RegistrationConflictException;
 import com.tesda.ciicc.banking.backend.auth.UsernameAlreadyTakenException;
 import com.tesda.ciicc.banking.backend.exception.AccountAlreadyExistsException;
 import com.tesda.ciicc.banking.backend.exception.AccountNotFoundException;
@@ -149,6 +154,46 @@ public class ApiExceptionHandler {
     @ExceptionHandler(UsernameAlreadyTakenException.class)
     public ResponseEntity<ErrorResponse> usernameTaken(UsernameAlreadyTakenException e) {
         return build(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    /** Same generic message whether the username or the email is taken. */
+    @ExceptionHandler(RegistrationConflictException.class)
+    public ResponseEntity<ErrorResponse> registrationConflict(RegistrationConflictException e) {
+        return build(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    /** A legacy account without an email can still prove its password, then learns why it cannot sign in. */
+    @ExceptionHandler(EmailNotSetException.class)
+    public ResponseEntity<ErrorResponse> emailNotSet(EmailNotSetException e) {
+        return build(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    /**
+     * Wrong, expired, already-used and unknown codes all answer the same 400,
+     * so the endpoint cannot be used to test whether a challenge exists.
+     */
+    @ExceptionHandler(InvalidOtpException.class)
+    public ResponseEntity<ErrorResponse> invalidOtp(InvalidOtpException e) {
+        return build(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    /** A dead or cooling-down challenge: 429 with Retry-After, like the login limiter. */
+    @ExceptionHandler(OtpLockedException.class)
+    public ResponseEntity<ErrorResponse> otpLocked(OtpLockedException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
+                .body(ErrorResponse.of(HttpStatus.TOO_MANY_REQUESTS, e.getMessage()));
+    }
+
+    /**
+     * The SMTP hand-off failed. The caller cannot fix that, and the code was
+     * not sent, so this is a retryable 503 — the cause stays in the log.
+     */
+    @ExceptionHandler(MailDeliveryException.class)
+    public ResponseEntity<ErrorResponse> mailDelivery(MailDeliveryException e) {
+        log.warn("Could not send an auth email: {}", e.getMessage());
+        return build(HttpStatus.SERVICE_UNAVAILABLE,
+                "Could not send the code. Please try again.");
     }
 
     /**

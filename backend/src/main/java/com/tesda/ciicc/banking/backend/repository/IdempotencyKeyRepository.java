@@ -4,9 +4,12 @@ import com.tesda.ciicc.banking.backend.model.IdempotencyKey;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Optional;
 
 public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, Integer> {
@@ -20,4 +23,12 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
     @Query("select k from IdempotencyKey k where k.idempotencyKey = :idempotencyKey")
     Optional<IdempotencyKey> findByIdempotencyKeyForUpdate(
             @Param("idempotencyKey") String idempotencyKey);
+
+    @Modifying
+    @Query("delete from IdempotencyKey k where k.createdAt < :cutoff")
+    int deleteCreatedBefore(@Param("cutoff") Timestamp cutoff);
+
+    default int deleteCreatedBefore(Instant cutoff) {
+        return deleteCreatedBefore(Timestamp.from(cutoff));
+    }
 }

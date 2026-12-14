@@ -51,6 +51,39 @@ export function passwordError(raw: string): string | null {
 }
 
 /**
+ * Email rules, copied from Emails.java and OtpHasher.normalizeEmail: one @, a
+ * dot in the domain, no whitespace, at most 254 characters, stored lowercase.
+ */
+export const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+export const MAX_EMAIL_LENGTH = 254
+
+export function normalizeEmail(raw: string): string {
+  return raw.trim().toLowerCase()
+}
+
+export function emailError(raw: string): string | null {
+  const email = normalizeEmail(raw)
+  if (email === '') {
+    return 'Enter your email address.'
+  }
+  if (email.length > MAX_EMAIL_LENGTH) {
+    return `Email must be at most ${MAX_EMAIL_LENGTH} characters.`
+  }
+  if (!EMAIL_PATTERN.test(email)) {
+    return 'Enter a valid email address.'
+  }
+  return null
+}
+
+/** A six-digit code, exactly as the backend compares it. */
+export function codeError(raw: string): string | null {
+  if (!/^\d{6}$/.test(raw.trim())) {
+    return 'Enter the six-digit code from the email.'
+  }
+  return null
+}
+
+/**
  * Account field limits, from BankingService.java. They exist because of the
  * column widths: account_number is VARCHAR(20) and account_name is VARCHAR(100).
  * The backend applies no character pattern to an account number, so neither

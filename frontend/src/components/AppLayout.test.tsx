@@ -34,7 +34,10 @@ describe('AppLayout navigation', () => {
 
     const accounts = screen.getByRole('link', { name: 'Accounts' })
     expect(accounts).toHaveAttribute('aria-current', 'page')
-    expect(accounts.classList.contains('bg-action-soft')).toBe(true)
+    // On the photo at home the active link is underlined in the sun's amber;
+    // on the paper pages it sits on a soft action tint.
+    const activeClass = path === '/' ? 'decoration-sun' : 'bg-action-soft'
+    expect(accounts.classList.contains(activeClass)).toBe(true)
   })
 
   it('gives an admin the overview and review queue instead of Accounts', () => {
@@ -57,8 +60,10 @@ describe('AppLayout navigation', () => {
     expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
   })
 
-  it('carries the demo disclaimer on every signed-in page', () => {
-    renderAt('/')
+  // Home draws the disclaimer in its own photographic footer (DashboardPage),
+  // so the layout carries it on every other signed-in page.
+  it('carries the demo disclaimer on signed-in pages', () => {
+    renderAt('/accounts/200001')
 
     expect(screen.getByText('Demo project. Not a licensed bank.')).toBeInTheDocument()
   })

@@ -20,16 +20,16 @@ class ClaudeCategorySuggestionClientTest {
 
     @Test
     void findsTheCodeEvenWhenTheModelAddsWords() {
-        assertEquals(TransactionCategory.DINING, ClaudeCategorySuggestionClient.parseCategory("Category: dining."));
-        assertEquals(TransactionCategory.GROCERIES, ClaudeCategorySuggestionClient.parseCategory("`GROCERIES`"));
+        assertEquals(TransactionCategory.DINING, CategoryLabeling.parse("Category: dining."));
+        assertEquals(TransactionCategory.GROCERIES, CategoryLabeling.parse("`GROCERIES`"));
     }
 
     @Test
     void rejectsAReplyWithoutAVocabularyCode() {
         assertThrows(CategorySuggestionUnavailableException.class,
-                () -> ClaudeCategorySuggestionClient.parseCategory("I cannot determine a category."));
+                () -> CategoryLabeling.parse("I cannot determine a category."));
         assertThrows(CategorySuggestionUnavailableException.class,
-                () -> ClaudeCategorySuggestionClient.parseCategory("  "));
+                () -> CategoryLabeling.parse("  "));
     }
 
     @Test

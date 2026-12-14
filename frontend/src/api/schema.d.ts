@@ -75,7 +75,7 @@ export interface paths {
         put?: never;
         /**
          * Register a customer login
-         * @description Always creates a CUSTOMER. ADMIN logins are created by the operator at startup from the ADMIN_PASSWORD environment variable, never through this endpoint.
+         * @description Always creates a CUSTOMER and mails an email-verification code. ADMIN logins are created by the operator at startup, never through this endpoint.
          */
         post: operations["register"];
         delete?: never;
@@ -95,9 +95,109 @@ export interface paths {
         put?: never;
         /**
          * Exchange the refresh token for a new pair
-         * @description Call this when the access token expires. An access token sent here is rejected.
+         * @description Rotates the refresh token: the old one is revoked. Reusing a revoked token revokes the whole family and answers 401.
          */
         post: operations["refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a password reset
+         * @description Validates the new password before spending a code attempt, then changes the password and revokes every refresh token. No tokens are issued.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a password reset
+         * @description Always answers 202 with an empty body, whether or not the address exists. When it does, a reset code is mailed.
+         */
+        post: operations["forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/otp/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the emailed code
+         * @description Exchanges a LOGIN or EMAIL_VERIFY challenge and its code for the token pair.
+         */
+        post: operations["verifyOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/otp/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the code of a live challenge
+         * @description Mails a new code and invalidates the previous one. Does not reset the attempt counter. Early calls are answered 429 with Retry-After.
+         */
+        post: operations["resendOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke the refresh token
+         * @description Ends the session. Idempotent: an unknown token is still answered 204.
+         */
+        post: operations["logout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -114,8 +214,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Log in and receive the token pair
-         * @description Returns an access token (send as 'Authorization: Bearer ...') and a long-lived refresh token for later. Repeated failed logins are rate limited with 429.
+         * Prove the password and receive a challenge
+         * @description Returns a challenge and mails a six-digit code. Never returns tokens; call /otp/verify with the code. Repeated failed passwords are rate limited with 429.
          */
         post: operations["login"];
         delete?: never;
@@ -135,7 +235,7 @@ export interface paths {
         put?: never;
         /**
          * Ask the banking assistant a question
-         * @description Runs a tool-calling conversation with Claude. The tools read balances, search transactions and summarize spending, always for the authenticated caller. A requested transfer comes back as a proposal only; confirm it with POST /api/transfers. Requires ANTHROPIC_API_KEY.
+         * @description Runs a tool-calling conversation with the configured model (app.ai.provider: Claude, or any OpenAI-compatible server such as a local Ollama). The tools read balances, search transactions and summarize spending, always for the authenticated caller. A requested transfer comes back as a proposal only; confirm it with POST /api/transfers.
          */
         post: operations["chat"];
         delete?: never;
@@ -199,7 +299,7 @@ export interface paths {
         put?: never;
         /**
          * Suggest a category for a transaction
-         * @description Sends the transaction type, amount and an optional description to Claude and returns one code from the closed category vocabulary. The suggestion is NOT stored; accept it with PUT .../category. The account must belong to the caller.
+         * @description Sends the transaction type, amount and an optional description to the configured model (app.ai.provider: Claude, or any OpenAI-compatible server such as a local Ollama) and returns one code from the closed category vocabulary. The suggestion is NOT stored; accept it with PUT .../category. The account must belong to the caller.
          */
         post: operations["suggestCategory"];
         delete?: never;
@@ -480,7 +580,7 @@ export interface components {
              */
             description?: string;
         };
-        /** @description Request body for registering a login */
+        /** @description Request body for registering a login. The email receives the verification code. */
         RegisterRequest: {
             /**
              * @description 3 to 50 characters: lowercase letters, digits, dot, underscore, hyphen
@@ -488,20 +588,40 @@ export interface components {
              */
             username?: string;
             /**
+             * @description Receives the verification code; stored lowercase
+             * @example juan@example.com
+             */
+            email?: string;
+            /**
              * @description 8 to 72 characters
              * @example correct-horse-battery
              */
             password?: string;
         };
-        /** @description Confirmation of a registered login */
-        RegisterResponse: {
-            /** @example juan.dela */
-            username?: string;
+        /** @description A one-time-code challenge was created and mailed */
+        OtpChallengeResponse: {
             /**
-             * @description Registrations always create this role
-             * @example CUSTOMER
+             * @description Present on login; the caller still needs the code
+             * @example OTP_REQUIRED
              */
-            role?: string;
+            status?: string;
+            /** @description Send this with the six-digit code */
+            challengeId?: string;
+            /**
+             * @description Where the code was sent, masked
+             * @example j***n@example.com
+             */
+            maskedEmail?: string;
+            /**
+             * Format: date-time
+             * @description When the code stops working
+             */
+            expiresAt?: string;
+            /**
+             * Format: date-time
+             * @description When another code may be requested
+             */
+            resendAvailableAt?: string;
         };
         /** @description Request body for refreshing an expired access token */
         RefreshRequest: {
@@ -525,6 +645,51 @@ export interface components {
              * @example 900
              */
             expiresInSeconds?: number;
+        };
+        /** @description Request body for completing a password reset with the emailed code */
+        ResetPasswordRequest: {
+            /** @example juan@example.com */
+            email?: string;
+            /**
+             * @description The code from the reset email
+             * @example 123456
+             */
+            code?: string;
+            /** @description 8 to 72 characters and different from the current password */
+            newPassword?: string;
+        };
+        /** @description Request body for starting a password reset */
+        ForgotPasswordRequest: {
+            /** @example juan@example.com */
+            email?: string;
+        };
+        /** @description Request body for verifying an emailed sign-in code */
+        OtpVerifyRequest: {
+            /** @description The challengeId returned by login or register */
+            challengeId?: string;
+            /**
+             * @description The six digits from the email
+             * @example 123456
+             */
+            code?: string;
+        };
+        /** @description Request body for replacing the code of an existing challenge */
+        OtpResendRequest: {
+            /** @description The challengeId returned by login or register */
+            challengeId?: string;
+        };
+        /** @description A replacement code was mailed; the previous code no longer works */
+        OtpResendResponse: {
+            /**
+             * Format: date-time
+             * @description When the new code stops working
+             */
+            expiresAt?: string;
+            /**
+             * Format: date-time
+             * @description When another code may be requested
+             */
+            resendAvailableAt?: string;
         };
         /** @description Request body for logging in */
         LoginRequest: {
@@ -1055,31 +1220,40 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Login created */
-            201: {
+            /** @description Login created; a verification code was mailed */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["RegisterResponse"];
+                    "*/*": components["schemas"]["OtpChallengeResponse"];
                 };
             };
-            /** @description Username already taken */
+            /** @description Username or email already registered */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["RegisterResponse"];
+                    "*/*": components["schemas"]["OtpChallengeResponse"];
                 };
             };
-            /** @description Invalid username or password format */
+            /** @description Invalid username, email or password format */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["RegisterResponse"];
+                    "*/*": components["schemas"]["OtpChallengeResponse"];
+                };
+            };
+            /** @description The code could not be emailed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpChallengeResponse"];
                 };
             };
         };
@@ -1106,7 +1280,7 @@ export interface operations {
                     "*/*": components["schemas"]["TokenResponse"];
                 };
             };
-            /** @description Refresh token is missing, invalid, or expired */
+            /** @description Refresh token is missing, invalid, expired or reused */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1117,7 +1291,7 @@ export interface operations {
             };
         };
     };
-    login: {
+    resetPassword: {
         parameters: {
             query?: never;
             header?: never;
@@ -1126,11 +1300,76 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LoginRequest"];
+                "application/json": components["schemas"]["ResetPasswordRequest"];
             };
         };
         responses: {
-            /** @description Logged in */
+            /** @description Password changed; sign in again */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong, expired or already-used code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Password fails the policy or matches the old one */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many incorrect attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Request accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    verifyOtp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtpVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Code accepted; tokens issued */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1139,8 +1378,8 @@ export interface operations {
                     "*/*": components["schemas"]["TokenResponse"];
                 };
             };
-            /** @description Invalid username or password */
-            401: {
+            /** @description Wrong, expired or already-used code */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1157,13 +1396,155 @@ export interface operations {
                     "*/*": components["schemas"]["TokenResponse"];
                 };
             };
-            /** @description Too many failed login attempts */
+            /** @description Too many attempts or verification requests */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "*/*": components["schemas"]["TokenResponse"];
+                };
+            };
+        };
+    };
+    resendOtp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtpResendRequest"];
+            };
+        };
+        responses: {
+            /** @description A new code was mailed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpResendResponse"];
+                };
+            };
+            /** @description Challenge is unknown, expired or already used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpResendResponse"];
+                };
+            };
+            /** @description Cooldown, no resends left, or too many attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpResendResponse"];
+                };
+            };
+            /** @description The code could not be emailed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpResendResponse"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Token revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Password accepted; a code was mailed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpChallengeResponse"];
+                };
+            };
+            /** @description Invalid username or password */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpChallengeResponse"];
+                };
+            };
+            /** @description Account is disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpChallengeResponse"];
+                };
+            };
+            /** @description The account has no email address */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpChallengeResponse"];
+                };
+            };
+            /** @description Too many failed login attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpChallengeResponse"];
+                };
+            };
+            /** @description The code could not be emailed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpChallengeResponse"];
                 };
             };
         };
@@ -1217,7 +1598,7 @@ export interface operations {
                     "*/*": components["schemas"]["AssistantChatResponse"];
                 };
             };
-            /** @description The Claude API key is missing, or the assistant did not answer */
+            /** @description No model is configured or reachable, or the assistant did not answer */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1489,7 +1870,7 @@ export interface operations {
                     "*/*": components["schemas"]["CategorySuggestionResponse"];
                 };
             };
-            /** @description The Claude API key is missing, or the categorizer did not answer */
+            /** @description No model is configured or reachable, or the categorizer did not answer */
             503: {
                 headers: {
                     [name: string]: unknown;

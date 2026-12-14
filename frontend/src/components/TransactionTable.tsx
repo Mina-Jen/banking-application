@@ -69,8 +69,8 @@ export function TransactionTable({
                 >
                   <span
                     className={cx(
-                      'flex h-10 w-10 items-center justify-center rounded-full',
-                      inflow ? 'bg-success-soft text-success-strong' : 'bg-danger-soft text-danger-strong',
+                      'flex h-10 w-6 items-center justify-center',
+                      inflow ? 'text-action' : 'text-text-subtle',
                     )}
                   >
                     <DirectionIcon className="h-5 w-5" />
@@ -96,7 +96,7 @@ export function TransactionTable({
                   <span
                     className={cx(
                       'whitespace-nowrap text-right text-sm font-bold tabular-nums',
-                      inflow ? 'text-success' : 'text-danger',
+                      inflow ? 'font-bold text-text' : 'text-text-muted',
                     )}
                   >
                     {inflow ? '+' : '−'}

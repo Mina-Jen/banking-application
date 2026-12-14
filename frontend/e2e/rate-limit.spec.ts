@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { PASSWORD, uniqueUser } from './helpers'
+import { apiRegister, uniqueUser } from './helpers'
 
 /**
  * The per-user API budget lives in the backend, so this goes straight at the
@@ -10,16 +10,7 @@ import { PASSWORD, uniqueUser } from './helpers'
  */
 test('the 61st account request in a minute is a 429 with Retry-After', async ({ request }) => {
   const username = uniqueUser()
-  const registered = await request.post('/api/auth/register', {
-    data: { username, password: PASSWORD },
-  })
-  expect(registered.status()).toBe(201)
-
-  const login = await request.post('/api/auth/login', {
-    data: { username, password: PASSWORD },
-  })
-  expect(login.status()).toBe(200)
-  const { accessToken } = await login.json()
+  const { accessToken } = await apiRegister(request, username)
   const headers = { Authorization: `Bearer ${accessToken}` }
 
   for (let i = 1; i <= 60; i++) {
@@ -44,15 +35,10 @@ test('the 61st account request in a minute is a 429 with Retry-After', async ({ 
 
   // A second customer has a budget of their own; the limit is per user, not
   // per address.
-  const otherName = uniqueUser()
-  await request.post('/api/auth/register', { data: { username: otherName, password: PASSWORD } })
-  const other = await request.post('/api/auth/login', {
-    data: { username: otherName, password: PASSWORD },
-  })
-  const otherToken = (await other.json()).accessToken
+  const other = await apiRegister(request, uniqueUser())
 
   const unaffected = await request.get('/api/accounts', {
-    headers: { Authorization: `Bearer ${otherToken}` },
+    headers: { Authorization: `Bearer ${other.accessToken}` },
   })
   expect(unaffected.status()).toBe(200)
 })

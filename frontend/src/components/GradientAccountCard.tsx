@@ -117,8 +117,8 @@ export function GradientAccountCard({
             type="button"
             onClick={() => void copy()}
             className={cx(
-              'press inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-semibold',
-              'bg-on-dark text-ink-900 hover:bg-surface-muted',
+              'press inline-flex min-h-11 items-center gap-2 rounded-md px-4 text-xs font-semibold',
+              'bg-on-dark text-ink-900 hover:bg-on-dark-hover',
               focusRingOnDark,
             )}
           >

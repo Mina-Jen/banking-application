@@ -26,7 +26,7 @@ export function Logo({
       viewBox="0 0 32 32"
       fill="none"
       aria-hidden="true"
-      className={cx('shrink-0', variant === 'dark' ? 'text-on-dark' : 'text-action', className)}
+      className={cx('shrink-0', variant === 'dark' ? 'text-sun' : 'text-action', className)}
     >
       <path d="M3.5 21.5h25" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
       <path
@@ -65,11 +65,13 @@ export function LogoWordmark({
       <span
         className={cx(
           display,
-          'text-lg font-bold uppercase leading-none tracking-[-0.02em]',
-          variant === 'dark' ? 'text-on-dark' : 'text-text',
+          'wordmark-sheen text-lg font-bold leading-tight tracking-[-0.02em]',
+          variant === 'dark'
+            ? 'wordmark-sheen--dark text-on-dark'
+            : 'text-text',
         )}
       >
-        SINAG
+        Sinag
       </span>
     </span>
   )

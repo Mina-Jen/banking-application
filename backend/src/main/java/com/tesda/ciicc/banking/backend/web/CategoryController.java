@@ -32,15 +32,17 @@ public class CategoryController {
     }
 
     @Operation(summary = "Suggest a category for a transaction",
-            description = "Sends the transaction type, amount and an optional description to Claude and "
-                    + "returns one code from the closed category vocabulary. The suggestion is NOT stored; "
-                    + "accept it with PUT .../category. The account must belong to the caller.")
+            description = "Sends the transaction type, amount and an optional description to the "
+                    + "configured model (app.ai.provider: Claude, or any OpenAI-compatible server such "
+                    + "as a local Ollama) and returns one code from the closed category vocabulary. "
+                    + "The suggestion is NOT stored; accept it with PUT .../category. The account must "
+                    + "belong to the caller.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "A suggestion (not yet saved)"),
             @ApiResponse(responseCode = "401", description = "No valid access token"),
             @ApiResponse(responseCode = "404", description = "Account or transaction not found, or not the caller's"),
             @ApiResponse(responseCode = "429", description = "More than 60 requests in one minute for this user; Retry-After says how long to wait"),
-            @ApiResponse(responseCode = "503", description = "The Claude API key is missing, or the categorizer did not answer")
+            @ApiResponse(responseCode = "503", description = "No model is configured or reachable, or the categorizer did not answer")
     })
     @PostMapping("/category-suggestion")
     public CategorySuggestionResponse suggestCategory(

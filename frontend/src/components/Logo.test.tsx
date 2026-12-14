@@ -14,9 +14,9 @@ describe('Logo', () => {
 
   it('renders the wordmark as text and colours it for the surface', () => {
     const { rerender } = render(<LogoWordmark variant="dark" />)
-    expect(screen.getByText('SINAG')).toHaveClass('text-on-dark')
+    expect(screen.getByText('Sinag')).toHaveClass('text-on-dark')
 
     rerender(<LogoWordmark variant="light" />)
-    expect(screen.getByText('SINAG')).toHaveClass('text-text')
+    expect(screen.getByText('Sinag')).toHaveClass('text-text')
   })
 })

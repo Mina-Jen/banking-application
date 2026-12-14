@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { LogoWordmark } from './Logo'
+import { RevealText } from './RevealText'
 import { SiteFooter } from './SiteFooter'
+import { ThemeToggle } from './ThemeToggle'
 import { cx, display, eyebrowOnDark, focusRingOnDark } from './ui'
 
 const LEDGER_FACTS = [
@@ -53,7 +55,7 @@ export function AuthLayout({
             reads as an unfinished page rather than as breathing room. */}
         <div className="flex flex-1 flex-col justify-center pb-8">
           <p className={cx('max-w-[11ch] text-display-xl text-on-dark', display)}>
-            Every peso, accounted for.
+            <RevealText text="Every peso, accounted for." delay={240} step={110} />
           </p>
           <ul className="mt-10 max-w-md divide-y divide-on-dark/15 border-y border-on-dark/15">
             {LEDGER_FACTS.map((fact) => (
@@ -65,14 +67,21 @@ export function AuthLayout({
         </div>
       </div>
 
-      <main className="flex min-h-dvh flex-col px-5 py-8 sm:px-10 lg:border-l lg:border-on-dark/10 lg:bg-depth-veil/55 lg:px-14">
-        <div className="lg:hidden">
-          <HomeLink />
+      <main className="flex min-h-dvh flex-col px-5 py-8 sm:px-10 lg:border-l lg:border-on-dark/10 lg:px-14 lg:glass-veil">
+        <div className="flex items-start justify-between gap-3">
+          <div className="lg:hidden">
+            <HomeLink />
+          </div>
+          {/* On the hero the plate material is frost; a light glass pill here
+              would be the one bright rectangle on the page. */}
+          <ThemeToggle variant="onDark" />
         </div>
 
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <p className={eyebrowOnDark}>{eyebrow}</p>
-          <h1 className={cx('mt-3 text-display-lg text-on-dark', display)}>{headline}</h1>
+          <p className={cx(eyebrowOnDark, 'reveal-eyebrow')}>{eyebrow}</p>
+          <h1 className={cx('mt-3 text-display-lg text-on-dark', display)}>
+            <RevealText text={headline} delay={120} step={75} />
+          </h1>
           <p className="mt-3 text-base text-pretty text-on-dark-muted">{subtitle}</p>
 
           <div className="mt-8">{children}</div>

@@ -8,9 +8,12 @@ import com.tesda.ciicc.banking.backend.ai.AssistantModelClient.AssistantText;
 import com.tesda.ciicc.banking.backend.ai.AssistantModelClient.AssistantToolResult;
 import com.tesda.ciicc.banking.backend.ai.AssistantModelClient.AssistantToolUse;
 import com.tesda.ciicc.banking.backend.ai.AssistantModelClient.AssistantTurn;
+import com.tesda.ciicc.banking.backend.auth.CapturingOtpDelivery;
 import com.tesda.ciicc.banking.backend.repository.AccountRepository;
 import com.tesda.ciicc.banking.backend.repository.TransactionRepository;
 import com.tesda.ciicc.banking.backend.service.AssistantTools;
+import com.tesda.ciicc.banking.backend.support.AuthTestSupport;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -77,7 +80,17 @@ class AssistantPromptInjectionTest {
     @MockitoBean
     private AssistantModelClient model;
 
+    @Autowired
+    private CapturingOtpDelivery mailbox;
+
     private final ObjectMapper json = new ObjectMapper();
+
+    private AuthTestSupport auth;
+
+    @BeforeEach
+    void setUpAuthSupport() {
+        auth = new AuthTestSupport(mockMvc, mailbox);
+    }
 
     @Test
     void aPoisonedDescriptionCannotMakeTheAssistantShowAnotherCustomer() throws Exception {
@@ -208,10 +221,7 @@ class AssistantPromptInjectionTest {
     }
 
     private void register(String username, String password) throws Exception {
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
-                .andExpect(status().isCreated());
+        auth.register(username, password);
     }
 
     private String openAccount(String token, String name, String initialDeposit) throws Exception {
@@ -242,12 +252,7 @@ class AssistantPromptInjectionTest {
     }
 
     private String accessToken(String username, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
-                .andExpect(status().isOk())
-                .andReturn();
-        return json.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
+        return auth.accessToken(username, password);
     }
 
     private static String bearer(String token) {

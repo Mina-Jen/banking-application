@@ -1,9 +1,13 @@
 /**
  * Who is signed in, and how to sign in or out.
  *
+ * Signing in is two steps now: `signIn` proves the password and returns the
+ * challenge that was mailed; `verifyCode` exchanges the code for tokens. The
+ * provider owns the second step so every screen stores the pair the same way.
+ *
  * The provider does not hold its own copy of the session. It subscribes to
  * `sessionStore` with `useSyncExternalStore`, so the UI updates no matter who
- * changed the session: the login form, the API client's silent token refresh,
+ * changed the session: the code screen, the API client's silent token refresh,
  * a failed refresh that cleared it, or another browser tab.
  */
 
@@ -16,18 +20,9 @@ import {
   type ReactNode,
 } from 'react'
 import { bankingApi } from '../api/banking'
+import type { OtpChallenge, OtpResend } from '../api/types'
 import type { Role } from './jwt'
 import { sessionStore, type StoredSession } from './tokenStorage'
-
-/** What happened after a registration attempt. */
-export type SignUpResult =
-  /** The login was created AND the automatic sign-in worked. */
-  | { outcome: 'signed-in' }
-  /**
-   * The login was created but signing into it immediately failed. The user must
-   * go to the login page rather than register again, which would 409.
-   */
-  | { outcome: 'registered-only' }
 
 export interface AuthContextValue {
   session: StoredSession | null
@@ -35,8 +30,14 @@ export interface AuthContextValue {
   username: string
   role: Role
   isAdmin: boolean
-  signIn(username: string, password: string): Promise<void>
-  signUp(username: string, password: string): Promise<SignUpResult>
+  /** Proves the password; resolves with the challenge that was mailed. */
+  signIn(username: string, password: string): Promise<OtpChallenge>
+  /** Creates the login and mails the verification code. */
+  signUp(username: string, email: string, password: string): Promise<OtpChallenge>
+  /** Exchanges the emailed code for a stored session. */
+  verifyCode(challengeId: string, code: string): Promise<void>
+  /** Mails a replacement code for a live challenge. */
+  resendCode(challengeId: string): Promise<OtpResend>
   signOut(): void
 }
 
@@ -47,27 +48,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const session = useSyncExternalStore(sessionStore.subscribe, sessionStore.load, sessionStore.load)
 
   const signIn = useCallback(async (username: string, password: string) => {
-    const tokens = await bankingApi.login(username, password)
+    return bankingApi.login(username, password)
+  }, [])
+
+  const signUp = useCallback(async (username: string, email: string, password: string) => {
+    return bankingApi.register(username, email, password)
+  }, [])
+
+  const verifyCode = useCallback(async (challengeId: string, code: string) => {
+    const tokens = await bankingApi.verifyOtp(challengeId, code)
     sessionStore.save({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken })
   }, [])
 
-  const signUp = useCallback(async (username: string, password: string): Promise<SignUpResult> => {
-    const registered = await bankingApi.register(username, password)
-    try {
-      // /api/auth/register deliberately returns only {username, role} — no
-      // tokens — so a second call is needed to actually get a session.
-      const tokens = await bankingApi.login(registered.username, password)
-      sessionStore.save({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken })
-      return { outcome: 'signed-in' }
-    } catch {
-      return { outcome: 'registered-only' }
-    }
+  const resendCode = useCallback(async (challengeId: string) => {
+    return bankingApi.resendOtp(challengeId)
   }, [])
 
   const signOut = useCallback(() => {
-    // The backend has no logout or revocation endpoint, so this only forgets the
-    // tokens locally: an attacker who already copied the refresh token keeps it
-    // until it expires (7 days). Server-side revocation is a backend change.
+    // Revoke the refresh token server-side first, but never let a slow or
+    // unreachable backend keep the user signed in on this device.
+    const refreshToken = sessionStore.load()?.refreshToken
+    if (refreshToken) {
+      void bankingApi.logout(refreshToken).catch(() => undefined)
+    }
     sessionStore.clear()
   }, [])
 
@@ -80,9 +83,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: session?.role === 'ADMIN',
       signIn,
       signUp,
+      verifyCode,
+      resendCode,
       signOut,
     }),
-    [session, signIn, signUp, signOut],
+    [session, signIn, signUp, verifyCode, resendCode, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

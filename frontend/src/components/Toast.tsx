@@ -1,14 +1,35 @@
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { IconAlert, IconCheck, IconClose, IconInfo } from './Icon'
-import { cx, focusRingOnDark } from './ui'
+import { cx, focusRing } from './ui'
 
 type Tone = 'success' | 'error' | 'info'
 
-const TONE: Record<Tone, { panel: string; icon: ReactNode }> = {
-  success: { panel: 'bg-success text-on-dark', icon: <IconCheck className="h-5 w-5" /> },
-  error: { panel: 'bg-danger text-on-dark', icon: <IconAlert className="h-5 w-5" /> },
-  info: { panel: 'bg-ink-900 text-on-dark', icon: <IconInfo className="h-5 w-5" /> },
+/**
+ * The tone is carried by the icon and the hairline around the plate, not by the
+ * whole panel. A toast is a raised plate like everything else on the page, so
+ * painting it as a solid block of green or red made it the loudest thing on
+ * screen and, in the dark theme, the only opaque one. The message keeps the
+ * plain text colour because it carries a reference number and an amount that
+ * have to be readable at a glance; the shape of the icon says which kind of
+ * result it is, so colour is never the only cue.
+ */
+const TONE: Record<Tone, { ring: string; icon: string; glyph: ReactNode }> = {
+  success: {
+    ring: 'ring-success/30',
+    icon: 'text-success-strong',
+    glyph: <IconCheck className="h-5 w-5" />,
+  },
+  error: {
+    ring: 'ring-danger/40',
+    icon: 'text-danger-strong',
+    glyph: <IconAlert className="h-5 w-5" />,
+  },
+  info: {
+    ring: 'ring-line',
+    icon: 'text-text-subtle',
+    glyph: <IconInfo className="h-5 w-5" />,
+  },
 }
 
 interface ToastProps {
@@ -54,12 +75,12 @@ export function Toast({ open, tone = 'info', message, onDismiss, duration }: Toa
       <div
         role={tone === 'error' ? 'alert' : 'status'}
         className={cx(
-          'toast-panel pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl px-4 py-3 text-sm shadow-xl',
-          TONE[tone].panel,
+          'toast-panel glass-raised pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-card px-4 py-3 text-sm text-text shadow-elevate-3 ring-1',
+          TONE[tone].ring,
         )}
       >
-        <span aria-hidden="true" className="mt-0.5 shrink-0">
-          {TONE[tone].icon}
+        <span aria-hidden="true" className={cx('mt-0.5 shrink-0', TONE[tone].icon)}>
+          {TONE[tone].glyph}
         </span>
         <span className="min-w-0 flex-1">{message}</span>
         <button
@@ -67,8 +88,9 @@ export function Toast({ open, tone = 'info', message, onDismiss, duration }: Toa
           onClick={onDismiss}
           aria-label="Dismiss message"
           className={cx(
-            '-m-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full opacity-80 hover:opacity-100',
-            focusRingOnDark,
+            '-m-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-text-muted',
+            'hover:bg-surface-muted hover:text-text',
+            focusRing,
           )}
         >
           <IconClose className="h-4 w-4" />
